@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFilterAndSearch();
   initScheduleViews();
   initAddScheduleModal();
+  initLostFoundAndMarket();
 });
 
 // =========================================================================
@@ -3923,4 +3924,395 @@ function showToast(message) {
   setTimeout(() => {
     toastEl.remove();
   }, 4000);
+}
+
+// =========================================================================
+// 10. Lost & Found + Student Market Moderation
+// =========================================================================
+let lostFoundData = [
+  {
+    id: 'LF_001',
+    type: 'lost',
+    title: 'Ví da màu nâu chứa CCCD & Thẻ SV',
+    area: 'Căng-tin',
+    locationText: 'Căng-tin Tòa B',
+    description: 'Tên trên thẻ là "Trần Văn Bình", ai nhặt được xin liên hệ giúp mình nhé!',
+    timeLabel: 'Hôm nay, 10:15',
+    image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending',
+    isReturned: false
+  },
+  {
+    id: 'LF_002',
+    type: 'found',
+    title: 'Cục sạc Laptop Asus Type-C',
+    area: 'Thư viện',
+    locationText: 'Bàn học Thư Viện Tầng 3',
+    description: 'Mình gửi lại ở quầy thủ thư thư viện, bạn nào quên qua nhận nhé.',
+    timeLabel: 'Hôm qua, 16:30',
+    image: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved',
+    isReturned: false
+  },
+  {
+    id: 'LF_003',
+    type: 'lost',
+    title: 'Chùm chìa khóa xe máy có móc gấu bông',
+    area: 'Nhà để xe',
+    locationText: 'Bãi giữ xe Tòa A',
+    description: 'Chùm có 3 chìa và 1 thẻ từ thang máy chung cư.',
+    timeLabel: '2 ngày trước',
+    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending',
+    isReturned: false
+  },
+  {
+    id: 'LF_004',
+    type: 'found',
+    title: 'Tai nghe Bluetooth AirPods Pro trắng',
+    area: 'Tòa A',
+    locationText: 'Phòng học A204 - Tòa A',
+    description: 'Nhặt được ở bàn đầu dãy bên trái sau ca học sáng, đã bàn giao văn phòng khoa.',
+    timeLabel: '3 ngày trước',
+    image: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved',
+    isReturned: true
+  },
+  {
+    id: 'LF_005',
+    type: 'lost',
+    title: 'Thẻ sinh viên & Áo khoác dù xanh đen',
+    area: 'Nhà để xe',
+    locationText: 'Cổng phụ Nhà để xe Khu B',
+    description: 'Làm rơi khi lấy xe ra về chiều qua, mong các bạn hỗ trợ chia sẻ giúp.',
+    timeLabel: 'Hôm nay, 08:40',
+    image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending',
+    isReturned: false
+  }
+];
+
+let marketData = [
+  {
+    id: 'MK_001',
+    category: 'Giáo trình',
+    title: 'Bộ Giáo trình Lập trình Di Động & Web',
+    priceText: '50.000 đ',
+    oldPriceText: '180.000 đ',
+    seller: 'Lê Minh (D18)',
+    image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending'
+  },
+  {
+    id: 'MK_002',
+    category: 'Thiết bị',
+    title: 'Máy tính Casio FX-580 VNX còn mới 95%',
+    priceText: '280.000 đ',
+    oldPriceText: '',
+    seller: 'Trần Thu (D19)',
+    image: 'https://images.unsplash.com/photo-1584679109597-c656b19974c9?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved'
+  },
+  {
+    id: 'MK_003',
+    category: 'Đồ phòng trọ',
+    title: 'Đèn học chống cận Rạng Đông + Bóng LED',
+    priceText: '70.000 đ',
+    oldPriceText: '',
+    seller: 'Huy Hoàng (D20)',
+    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending'
+  },
+  {
+    id: 'MK_004',
+    category: 'Thiết bị',
+    title: 'Bàn phím cơ DareU EK87 Blue Switch',
+    priceText: '220.000 đ',
+    oldPriceText: '',
+    seller: 'Nam Phong (D19)',
+    image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved'
+  },
+  {
+    id: 'MK_005',
+    category: 'Đồ phòng trọ',
+    title: 'Kệ sách gỗ mini 3 tầng để bàn',
+    priceText: '95.000 đ',
+    oldPriceText: '160.000 đ',
+    seller: 'Ngọc Anh (D21)',
+    image: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'pending'
+  }
+];
+
+function getModerationBadgeHtml(status) {
+  if (status === 'approved') {
+    return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đã duyệt</span>';
+  }
+  return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Chờ duyệt</span>';
+}
+
+function getMarketCategoryBadgeHtml(category) {
+  if (category === 'Giáo trình') {
+    return '<span class="badge bg-primary-subtle text-primary">Giáo trình</span>';
+  }
+  if (category === 'Thiết bị') {
+    return '<span class="badge bg-warning-subtle text-warning">Thiết bị</span>';
+  }
+  return '<span class="badge bg-info-subtle text-info">Đồ phòng trọ</span>';
+}
+
+function renderLostFoundGrid() {
+  const grid = document.getElementById('lostFoundGrid');
+  const countBadge = document.getElementById('lostFoundCountBadge');
+  const sidebarBadge = document.getElementById('lostFoundSidebarBadge');
+  const searchInput = document.getElementById('lostFoundSearchInput');
+  const areaFilter = document.getElementById('lostFoundAreaFilter');
+  const approvalFilter = document.getElementById('lostFoundApprovalFilter');
+  if (!grid) return;
+
+  const pendingCount = lostFoundData.filter(item => item.approvalStatus === 'pending').length;
+  if (sidebarBadge) {
+    sidebarBadge.innerText = `${pendingCount} mới`;
+  }
+
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const areaVal = areaFilter ? areaFilter.value : 'all';
+  const approvalVal = approvalFilter ? approvalFilter.value : 'all';
+
+  const filtered = lostFoundData.filter(item => {
+    const matchArea = areaVal === 'all' || item.area === areaVal;
+    const matchApproval = approvalVal === 'all' || item.approvalStatus === approvalVal;
+    const matchSearch = !query ||
+      item.title.toLowerCase().includes(query) ||
+      item.locationText.toLowerCase().includes(query) ||
+      item.area.toLowerCase().includes(query) ||
+      item.description.toLowerCase().includes(query);
+    return matchArea && matchApproval && matchSearch;
+  });
+
+  if (countBadge) {
+    countBadge.innerText = `${filtered.length} tin`;
+  }
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-12">
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-search-heart fs-3 d-block mb-2"></i>
+          Không tìm thấy tin đồ thất lạc nào phù hợp với bộ lọc.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(item => {
+    const typeBadge = item.type === 'found'
+      ? '<span class="badge bg-success-subtle text-success">Nhặt được đồ</span>'
+      : '<span class="badge bg-danger-subtle text-danger">Báo mất đồ</span>';
+    const approvalBadge = getModerationBadgeHtml(item.approvalStatus);
+    const returnedBadge = item.isReturned
+      ? '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Đã trao trả</span>'
+      : '';
+
+    const locPrefix = item.type === 'found' ? 'Khu vực:' : 'Rơi tại:';
+
+    let actionBtns = '';
+    if (item.approvalStatus === 'pending') {
+      actionBtns = `
+        <button type="button" class="btn btn-sm btn-primary-custom flex-grow-1" onclick="approveLostFoundItem('${item.id}')">
+          <i class="bi bi-check2-circle me-1"></i>Duyệt Tin
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="deleteLostFoundItem('${item.id}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      `;
+    } else {
+      const returnBtn = item.isReturned
+        ? `<button type="button" class="btn btn-sm btn-success-subtle text-success border border-success-subtle flex-grow-1" disabled><i class="bi bi-check-circle-fill me-1"></i>Đã trao trả</button>`
+        : `<button type="button" class="btn btn-sm btn-outline-success flex-grow-1" onclick="markLostFoundReturned('${item.id}')"><i class="bi bi-check-lg me-1"></i>Đã trao trả</button>`;
+      actionBtns = `
+        ${returnBtn}
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="deleteLostFoundItem('${item.id}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      `;
+    }
+
+    return `
+      <div class="col-md-6 col-xl-4">
+        <div class="item-card h-100 d-flex flex-column">
+          <img src="${item.image}" alt="${item.title}" class="item-card-img">
+          <div class="item-card-body d-flex flex-column flex-grow-1">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
+              <div class="d-flex align-items-center gap-1 flex-wrap">
+                ${typeBadge}
+                ${approvalBadge}
+                ${returnedBadge}
+              </div>
+              <small class="text-muted text-nowrap"><i class="bi bi-clock me-1"></i>${item.timeLabel}</small>
+            </div>
+            <h6 class="fw-bold mb-1">${item.title}</h6>
+            <p class="text-muted small mb-2"><i class="bi bi-geo-alt-fill text-danger me-1"></i>${locPrefix} <strong>${item.locationText}</strong></p>
+            <p class="small text-secondary mb-3 flex-grow-1">${item.description}</p>
+            <div class="d-flex gap-2 mt-auto">
+              ${actionBtns}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMarketGrid() {
+  const grid = document.getElementById('marketGrid');
+  const countBadge = document.getElementById('marketCountBadge');
+  const sidebarBadge = document.getElementById('marketSidebarBadge');
+  const searchInput = document.getElementById('marketSearchInput');
+  const categoryFilter = document.getElementById('marketCategoryFilter');
+  const approvalFilter = document.getElementById('marketApprovalFilter');
+  if (!grid) return;
+
+  if (sidebarBadge) {
+    sidebarBadge.innerText = `${marketData.length} tin`;
+  }
+
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const catVal = categoryFilter ? categoryFilter.value : 'all';
+  const approvalVal = approvalFilter ? approvalFilter.value : 'all';
+
+  const filtered = marketData.filter(item => {
+    const matchCat = catVal === 'all' || item.category === catVal;
+    const matchApproval = approvalVal === 'all' || item.approvalStatus === approvalVal;
+    const matchSearch = !query ||
+      item.title.toLowerCase().includes(query) ||
+      item.seller.toLowerCase().includes(query) ||
+      item.category.toLowerCase().includes(query);
+    return matchCat && matchApproval && matchSearch;
+  });
+
+  if (countBadge) {
+    countBadge.innerText = `${filtered.length} bài`;
+  }
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-12">
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-shop fs-3 d-block mb-2"></i>
+          Không tìm thấy bài đăng chợ sinh viên nào phù hợp với bộ lọc.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(item => {
+    const catBadge = getMarketCategoryBadgeHtml(item.category);
+    const approvalBadge = getModerationBadgeHtml(item.approvalStatus);
+    const oldPriceHtml = item.oldPriceText
+      ? ` <span class="text-muted text-decoration-line-through small fw-normal">${item.oldPriceText}</span>`
+      : '';
+
+    const footerActions = item.approvalStatus === 'pending'
+      ? `
+        <button type="button" class="btn btn-sm btn-primary-custom flex-grow-1" onclick="approveMarketItem('${item.id}')">
+          <i class="bi bi-check2-circle me-1"></i>Duyệt bài
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Gỡ bài" onclick="deleteMarketItem('${item.id}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      `
+      : `
+        <span class="badge bg-success-subtle text-success border border-success-subtle flex-grow-1 py-2 d-flex align-items-center justify-content-center">
+          <i class="bi bi-check-circle-fill me-1"></i>Đã duyệt
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Gỡ bài" onclick="deleteMarketItem('${item.id}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      `;
+
+    return `
+      <div class="col-md-6 col-xl-3">
+        <div class="item-card h-100 d-flex flex-column">
+          <img src="${item.image}" alt="${item.title}" class="item-card-img">
+          <div class="item-card-body d-flex flex-column flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center gap-1 mb-2 flex-wrap">
+              ${catBadge}
+              ${approvalBadge}
+            </div>
+            <h6 class="fw-bold mb-1 text-truncate" title="${item.title}">${item.title}</h6>
+            <div class="text-danger fw-bold fs-6 mb-1">${item.priceText}${oldPriceHtml}</div>
+            <div class="small text-muted mb-3 flex-grow-1"><i class="bi bi-person me-1"></i>Người bán: <strong>${item.seller}</strong></div>
+            <div class="d-flex gap-1 mt-auto">
+              ${footerActions}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.approveLostFoundItem = function(id) {
+  const item = lostFoundData.find(x => x.id === id);
+  if (!item) return;
+  item.approvalStatus = 'approved';
+  renderLostFoundGrid();
+  showToast(`Đã duyệt tin "${item.title}"!`);
+};
+
+window.markLostFoundReturned = function(id) {
+  const item = lostFoundData.find(x => x.id === id);
+  if (!item) return;
+  item.isReturned = true;
+  renderLostFoundGrid();
+  showToast(`Đã đánh dấu "${item.title}" là đã trao trả!`);
+};
+
+window.deleteLostFoundItem = function(id) {
+  const item = lostFoundData.find(x => x.id === id);
+  if (!item) return;
+  lostFoundData = lostFoundData.filter(x => x.id !== id);
+  renderLostFoundGrid();
+  showToast(`Đã xóa tin "${item.title}"!`);
+};
+
+window.approveMarketItem = function(id) {
+  const item = marketData.find(x => x.id === id);
+  if (!item) return;
+  item.approvalStatus = 'approved';
+  renderMarketGrid();
+  showToast(`Đã duyệt bài "${item.title}"!`);
+};
+
+window.deleteMarketItem = function(id) {
+  const item = marketData.find(x => x.id === id);
+  if (!item) return;
+  marketData = marketData.filter(x => x.id !== id);
+  renderMarketGrid();
+  showToast(`Đã gỡ bài "${item.title}"!`);
+};
+
+function initLostFoundAndMarket() {
+  const lfSearch = document.getElementById('lostFoundSearchInput');
+  const lfArea = document.getElementById('lostFoundAreaFilter');
+  const lfApproval = document.getElementById('lostFoundApprovalFilter');
+
+  if (lfSearch) lfSearch.addEventListener('input', renderLostFoundGrid);
+  if (lfArea) lfArea.addEventListener('change', renderLostFoundGrid);
+  if (lfApproval) lfApproval.addEventListener('change', renderLostFoundGrid);
+
+  const mkSearch = document.getElementById('marketSearchInput');
+  const mkCategory = document.getElementById('marketCategoryFilter');
+  const mkApproval = document.getElementById('marketApprovalFilter');
+
+  if (mkSearch) mkSearch.addEventListener('input', renderMarketGrid);
+  if (mkCategory) mkCategory.addEventListener('change', renderMarketGrid);
+  if (mkApproval) mkApproval.addEventListener('change', renderMarketGrid);
+
+  renderLostFoundGrid();
+  renderMarketGrid();
 }
