@@ -9,7 +9,7 @@
   <!-- Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261201e">
+  <link rel="stylesheet" href="css/style.css?v=20261201f">
 </head>
 <body>
 
@@ -249,11 +249,12 @@
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <input type="text" id="userSearchInput" class="form-control form-control-sm" placeholder="Tìm theo tên, MSSV, Email..." style="width: 210px;">
-              <select class="form-select form-select-sm" id="userRoleFilter" style="width: 135px;">
+              <select class="form-select form-select-sm" id="userRoleFilter" style="width: 145px;">
                 <option value="all">Tất cả vai trò</option>
                 <option value="STUDENT">Sinh viên</option>
                 <option value="TEACHER">Giảng viên</option>
                 <option value="DEAN">Trưởng khoa</option>
+                <option value="ADMIN">Quản trị viên</option>
               </select>
               <select class="form-select form-select-sm" id="userStatusFilter" style="width: 150px;">
                 <option value="all">Tất cả trạng thái</option>
@@ -262,9 +263,6 @@
               </select>
               <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnOpenAddDeanModal" data-bs-toggle="modal" data-bs-target="#addDeanModal">
                 <i class="bi bi-person-badge me-1"></i> + Thêm Trưởng Khoa
-              </button>
-              <button type="button" class="btn btn-sm btn-primary-custom" id="btnOpenAddUserModal" data-bs-toggle="modal" data-bs-target="#addUserModal">
-                <i class="bi bi-plus-lg me-1"></i> Thêm Người Dùng
               </button>
             </div>
           </div>
@@ -1410,6 +1408,6 @@
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <!-- App JS -->
-  <script src="js/app.js?v=20261201e"></script>
+  <script src="js/app.js?v=20261201f"></script>
 </body>
 </html>

@@ -1042,6 +1042,18 @@ function renderAttendanceTable(highlightMssv = null) {
 // =========================================================================
 let usersData = [
   {
+    id: 'USR_000',
+    code: 'AD00001',
+    name: 'Ban Quản Trị Hệ Thống',
+    phone: '0901 000 111',
+    email: 'admin@school.edu.vn',
+    role: 'ADMIN',
+    studentClass: '',
+    dept: 'Toàn hệ thống',
+    status: 'active',
+    avatarBg: 'bg-danger text-white'
+  },
+  {
     id: 'USR_001',
     code: '21050189',
     name: 'Nguyễn Văn An',
@@ -1248,12 +1260,14 @@ function getUserInitials(name) {
 }
 
 function getUserRoleBadge(role) {
+  if (role === 'ADMIN') return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Quản trị viên</span>';
   if (role === 'DEAN') return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Trưởng khoa</span>';
   if (role === 'TEACHER') return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Giảng viên</span>';
   return '<span class="badge bg-info-subtle text-info border border-info-subtle">Sinh viên</span>';
 }
 
 function getUserRoleLabel(role) {
+  if (role === 'ADMIN') return 'Quản trị viên';
   if (role === 'DEAN') return 'Trưởng khoa';
   if (role === 'TEACHER') return 'Giảng viên';
   return 'Sinh viên';
@@ -1457,7 +1471,7 @@ function populateUserDetailModal(u) {
   if (classEl) {
     classEl.innerText = u.role === 'STUDENT' ? (u.studentClass || 'Chưa cập nhật') : 'Không áp dụng';
   }
-  if (deptEl) deptEl.innerText = u.dept || '—';
+  if (deptEl) deptEl.innerText = u.dept || (u.role === 'ADMIN' ? 'Toàn hệ thống' : '—');
   if (statusTextEl) {
     if (u.status === 'locked') {
       statusTextEl.innerHTML = '<span class="text-danger"><i class="bi bi-lock-fill me-1"></i>Đang bị khóa</span>';
