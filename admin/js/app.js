@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAddScheduleModal();
   initCourseClassesManager();
   initLostFoundAndMarket();
+  initNotifications();
 });
 
 // =========================================================================
@@ -5360,3 +5361,122 @@ window.openCourseClassDetail = function(id) {
   renderCourseClassDetailStudents();
   bootstrap.Modal.getOrCreateInstance(modalEl).show();
 };
+
+// =========================================================================
+// 12. Header Notifications Bell (Thông báo mới nhất)
+// =========================================================================
+let notificationsData = [
+  {
+    id: 'NTF_001',
+    title: '12 sinh viên vừa quét QR môn Thực hành lập trình di động',
+    time: '1 phút trước',
+    icon: 'bi-qr-code-scan text-primary',
+    targetSection: 'section-attendance',
+    subTab: '',
+    read: false
+  },
+  {
+    id: 'NTF_002',
+    title: 'Có tin báo mất Ví da màu nâu tại Căng-tin Tòa B cần duyệt',
+    time: '15 phút trước',
+    icon: 'bi-search-heart-fill text-danger',
+    targetSection: 'section-lost-found',
+    subTab: 'pending',
+    read: false
+  },
+  {
+    id: 'NTF_003',
+    title: 'Bài thanh lý Bộ Giáo trình Lập trình Di Động & Web đang đợi duyệt',
+    time: '40 phút trước',
+    icon: 'bi-shop text-info',
+    targetSection: 'section-market',
+    subTab: 'pending',
+    read: false
+  },
+  {
+    id: 'NTF_004',
+    title: 'Có 4 tài khoản mới đăng ký đang chờ quản trị viên phê duyệt',
+    time: '1 giờ trước',
+    icon: 'bi-person-check-fill text-warning',
+    targetSection: 'section-users',
+    subTab: 'pending',
+    read: false
+  }
+];
+
+function renderNotifications() {
+  const badgeEl = document.getElementById('notificationUnreadBadge');
+  const listEl = document.getElementById('notificationListContainer');
+  const markAllBtn = document.getElementById('btnMarkAllNotificationsRead');
+  if (!listEl) return;
+
+  const unreadCount = notificationsData.filter(n => !n.read).length;
+
+  if (badgeEl) {
+    badgeEl.innerText = unreadCount;
+    badgeEl.classList.toggle('d-none', unreadCount === 0);
+  }
+  if (markAllBtn) {
+    markAllBtn.disabled = unreadCount === 0;
+    markAllBtn.classList.toggle('text-muted', unreadCount === 0);
+  }
+
+  if (notificationsData.length === 0) {
+    listEl.innerHTML = '<div class="text-center py-4 text-muted small">Không có thông báo nào.</div>';
+    return;
+  }
+
+  listEl.innerHTML = notificationsData.map(n => `
+    <a href="#" class="dropdown-item py-2 px-3 border-bottom d-flex align-items-start gap-2 ${n.read ? 'opacity-75' : 'bg-primary-subtle bg-opacity-25'}" style="white-space: normal;" onclick="event.preventDefault(); handleNotificationClick('${n.id}')">
+      <div class="mt-1"><i class="bi ${n.icon}"></i></div>
+      <div class="flex-grow-1">
+        <div class="${n.read ? 'fw-normal text-secondary' : 'fw-semibold text-dark'}" style="font-size: 13px; line-height: 1.35;">${n.title}</div>
+        <span class="text-muted" style="font-size: 11px;">${n.time}</span>
+      </div>
+      ${n.read ? '' : '<span class="rounded-circle bg-primary mt-2 flex-shrink-0" style="width: 7px; height: 7px;"></span>'}
+    </a>
+  `).join('');
+}
+
+window.handleNotificationClick = function(id) {
+  const ntf = notificationsData.find(n => n.id === id);
+  if (!ntf) return;
+
+  ntf.read = true;
+  renderNotifications();
+
+  const navLink = document.querySelector(`.nav-link-custom[data-target="${ntf.targetSection}"]`);
+  if (navLink) navLink.click();
+
+  if (ntf.targetSection === 'section-users' && ntf.subTab === 'pending') {
+    currentUserTab = 'pending';
+    currentUserPage = 1;
+    renderUsersTable();
+  } else if (ntf.targetSection === 'section-lost-found' && ntf.subTab === 'pending') {
+    currentLostFoundTab = 'pending';
+    renderLostFoundGrid();
+  } else if (ntf.targetSection === 'section-market' && ntf.subTab === 'pending') {
+    currentMarketTab = 'pending';
+    renderMarketGrid();
+  }
+
+  const bellBtn = document.getElementById('notificationBellBtn');
+  if (bellBtn) {
+    const dd = bootstrap.Dropdown.getOrCreateInstance(bellBtn);
+    dd.hide();
+  }
+};
+
+function initNotifications() {
+  const markAllBtn = document.getElementById('btnMarkAllNotificationsRead');
+  if (markAllBtn) {
+    markAllBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      notificationsData.forEach(n => { n.read = true; });
+      renderNotifications();
+      showToast('Đã đánh dấu tất cả thông báo là đã đọc!');
+    });
+  }
+  renderNotifications();
+}
