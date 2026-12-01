@@ -3009,7 +3009,26 @@ function initScheduleViews() {
     });
   }
 
-  // C. Week Day Strip click handler
+  // C. Week Day Strip click handler & Prev/Next Week arrows
+  syncDateState(currentSelectedDate);
+
+  const prevWeekBtn = document.getElementById('prevWeekBtn');
+  const nextWeekBtn = document.getElementById('nextWeekBtn');
+  if (prevWeekBtn) {
+    prevWeekBtn.addEventListener('click', () => {
+      const prevWeekDate = new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate() - 7);
+      syncDateState(prevWeekDate);
+      renderScheduleUI();
+    });
+  }
+  if (nextWeekBtn) {
+    nextWeekBtn.addEventListener('click', () => {
+      const nextWeekDate = new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate() + 7);
+      syncDateState(nextWeekDate);
+      renderScheduleUI();
+    });
+  }
+
   const weekItems = document.querySelectorAll('.week-day-item');
   weekItems.forEach(item => {
     item.addEventListener('click', () => {

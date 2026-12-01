@@ -593,13 +593,36 @@ body {
 /* Week Day Strip (như ảnh 2) */
 .week-day-strip {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: 40px repeat(7, 1fr) 40px;
   gap: 8px;
+  align-items: center;
   background: #ffffff;
   border: 1px solid var(--slate-200);
   border-radius: 14px;
   padding: 12px;
   margin-bottom: 20px;
+}
+
+.week-nav-arrow {
+  width: 40px;
+  height: 54px;
+  border-radius: 10px;
+  border: 1px solid var(--slate-200);
+  background: #f8fafc;
+  color: var(--slate-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+  font-size: 1rem;
+}
+
+.week-nav-arrow:hover {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0284c7;
+  transform: translateY(-1px);
 }
 
 .week-day-item {
