@@ -74,6 +74,55 @@ function initNavigation() {
 let attendanceChart = null;
 let lostFoundChart = null;
 
+function getLostFoundChartCounts() {
+  if (typeof lostFoundData === 'undefined') {
+    return { pending: 2, approved: 2, returned: 2, total: 6 };
+  }
+  const pending = lostFoundData.filter(i => i.approvalStatus === 'pending').length;
+  const approved = lostFoundData.filter(i => i.approvalStatus === 'approved' && !i.isReturned).length;
+  const returned = lostFoundData.filter(i => i.isReturned).length;
+  return { pending, approved, returned, total: lostFoundData.length };
+}
+
+function updateLostFoundChart() {
+  const counts = getLostFoundChartCounts();
+  const totalBadge = document.getElementById('lostFoundChartTotalBadge');
+  const legendEl = document.getElementById('lostFoundChartLegend');
+
+  if (totalBadge) {
+    totalBadge.innerText = `${counts.total} tin`;
+  }
+
+  const items = [
+    { label: 'Đợi duyệt', count: counts.pending, color: '#f59e0b', badgeClass: 'bg-warning-subtle text-warning-emphasis border-warning-subtle' },
+    { label: 'Đã duyệt (chưa trả)', count: counts.approved, color: '#4f46e5', badgeClass: 'bg-primary-subtle text-primary border-primary-subtle' },
+    { label: 'Đã trao trả', count: counts.returned, color: '#10b981', badgeClass: 'bg-success-subtle text-success border-success-subtle' }
+  ];
+
+  if (legendEl) {
+    legendEl.innerHTML = items.map(it => {
+      const pct = counts.total > 0 ? Math.round((it.count / counts.total) * 100) : 0;
+      return `
+        <div class="d-flex align-items-center justify-content-between px-2 py-1 rounded-2 bg-light-subtle border border-light-subtle small">
+          <div class="d-flex align-items-center gap-2">
+            <span class="d-inline-block rounded-circle" style="width: 10px; height: 10px; background-color: ${it.color};"></span>
+            <span class="text-dark fw-medium">${it.label}</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold text-dark">${it.count} tin</span>
+            <span class="badge ${it.badgeClass} border" style="min-width: 44px;">${pct}%</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (lostFoundChart) {
+    lostFoundChart.data.datasets[0].data = [counts.pending, counts.approved, counts.returned];
+    lostFoundChart.update();
+  }
+}
+
 function initCharts() {
   const attCanvas = document.getElementById('attendanceWeeklyChart');
   if (attCanvas) {
@@ -114,24 +163,38 @@ function initCharts() {
   const categoryCanvas = document.getElementById('categoryPieChart');
   if (categoryCanvas) {
     const ctx2 = categoryCanvas.getContext('2d');
+    const counts = getLostFoundChartCounts();
     lostFoundChart = new Chart(ctx2, {
       type: 'doughnut',
       data: {
-        labels: ['Ví / Thẻ SV', 'Điện thoại / Laptop', 'Chìa khóa / Xe', 'Đồ cá nhân khác'],
+        labels: ['Đợi duyệt', 'Đã duyệt (chưa trả)', 'Đã trao trả'],
         datasets: [{
-          data: [42, 28, 18, 12],
-          backgroundColor: ['#4f46e5', '#0ea5e9', '#f59e0b', '#94a3b8'],
-          borderWidth: 0
+          data: [counts.pending, counts.approved, counts.returned],
+          backgroundColor: ['#f59e0b', '#4f46e5', '#10b981'],
+          borderWidth: 2,
+          borderColor: '#ffffff'
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        cutout: '64%',
         plugins: {
-          legend: { position: 'bottom' }
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+                const val = context.parsed || 0;
+                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                return ` ${context.label}: ${val} tin (${pct}%)`;
+              }
+            }
+          }
         }
       }
     });
+    updateLostFoundChart();
   }
 }
 
@@ -4366,6 +4429,7 @@ function renderLostFoundGrid() {
   if (pendingTabBadge) pendingTabBadge.innerText = pendingTotal;
   if (approvedTabBadge) approvedTabBadge.innerText = approvedTotal;
   if (returnedTabBadge) returnedTabBadge.innerText = returnedTotal;
+  if (typeof updateLostFoundChart === 'function') updateLostFoundChart();
 
   document.querySelectorAll('#lostFoundTabNav [data-lf-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.lfTab === currentLostFoundTab);
