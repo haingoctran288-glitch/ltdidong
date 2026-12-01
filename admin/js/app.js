@@ -790,20 +790,469 @@ function renderAttendanceTable(highlightMssv = null) {
 }
 
 // =========================================================================
-// 4. Interactive Search and Action Filters
+// 4. User Management (Mock Data, Detail Modal, Add Dean, Approve, Lock/Unlock)
 // =========================================================================
+let usersData = [
+  {
+    id: 'USR_001',
+    code: '21050189',
+    name: 'Nguyễn Văn An',
+    phone: '0912 345 678',
+    email: 'an.nv2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D19-CNTT01',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-primary text-white'
+  },
+  {
+    id: 'USR_002',
+    code: '21050234',
+    name: 'Trần Thị Mai',
+    phone: '0988 765 432',
+    email: 'mai.tt2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'CCQ2311E',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-success text-white'
+  },
+  {
+    id: 'USR_003',
+    code: '21050512',
+    name: 'Lê Minh Khôi',
+    phone: '0934 555 888',
+    email: 'khoi.lm2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'CCQ2311E',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'pending',
+    avatarBg: 'bg-info text-white'
+  },
+  {
+    id: 'USR_004',
+    code: '21050608',
+    name: 'Phạm Thảo Vy',
+    phone: '0971 222 444',
+    email: 'vy.pt2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D21-KT02',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'pending',
+    avatarBg: 'bg-primary text-white'
+  },
+  {
+    id: 'USR_005',
+    code: 'GV00188',
+    name: 'ThS. Nguyễn Văn A',
+    phone: '0903 112 233',
+    email: 'nguyenvana@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-warning text-dark'
+  },
+  {
+    id: 'USR_006',
+    code: 'TK00012',
+    name: 'PGS.TS. Nguyễn Văn B',
+    phone: '0908 666 999',
+    email: 'truongkhoa.cntt@school.edu.vn',
+    role: 'DEAN',
+    studentClass: '',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-dark text-white'
+  },
+  {
+    id: 'USR_007',
+    code: '21050999',
+    name: 'Hoàng Minh Đức',
+    phone: '0977 111 222',
+    email: 'duc.hm2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D19-KT01',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'locked',
+    avatarBg: 'bg-secondary text-white'
+  }
+];
+
+let currentDetailUserId = null;
+
+function getUserInitials(name) {
+  if (!name) return 'U';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[parts.length - 2].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+}
+
+function getUserRoleBadge(role) {
+  if (role === 'DEAN') return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Trưởng khoa</span>';
+  if (role === 'TEACHER') return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Giảng viên</span>';
+  return '<span class="badge bg-info-subtle text-info border border-info-subtle">Sinh viên</span>';
+}
+
+function getUserRoleLabel(role) {
+  if (role === 'DEAN') return 'Trưởng khoa';
+  if (role === 'TEACHER') return 'Giảng viên';
+  return 'Sinh viên';
+}
+
+function getUserStatusBadge(status) {
+  if (status === 'pending') return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Chờ duyệt</span>';
+  if (status === 'locked') return '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Đã tạm khóa</span>';
+  return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>';
+}
+
+function renderUsersTable() {
+  const tbody = document.getElementById('userTableBody');
+  const countBadge = document.getElementById('userCountBadge');
+  const searchInput = document.getElementById('userSearchInput');
+  const roleFilter = document.getElementById('userRoleFilter');
+  const statusFilter = document.getElementById('userStatusFilter');
+  if (!tbody) return;
+
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const roleVal = roleFilter ? roleFilter.value : 'all';
+  const statusVal = statusFilter ? statusFilter.value : 'all';
+
+  const filtered = usersData.filter(u => {
+    const matchRole = roleVal === 'all' || u.role === roleVal;
+    const matchStatus = statusVal === 'all' || u.status === statusVal;
+    const matchSearch = !query ||
+      u.name.toLowerCase().includes(query) ||
+      u.code.toLowerCase().includes(query) ||
+      u.email.toLowerCase().includes(query) ||
+      (u.phone && u.phone.toLowerCase().includes(query));
+    return matchRole && matchStatus && matchSearch;
+  });
+
+  if (countBadge) {
+    countBadge.innerText = `${filtered.length} tài khoản`;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="text-center py-5 text-muted">
+          <i class="bi bi-people fs-3 d-block mb-2"></i>
+          Không tìm thấy tài khoản nào phù hợp với bộ lọc.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(u => {
+    const initials = getUserInitials(u.name);
+    const approveBtn = u.status === 'pending'
+      ? `<button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt tài khoản" onclick="event.stopPropagation(); approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>`
+      : '';
+
+    let lockBtn = '';
+    if (u.status === 'locked') {
+      lockBtn = `<button type="button" class="btn btn-sm btn-light text-danger" title="Tài khoản đang bị khóa — Bấm để mở khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`;
+    } else if (u.status === 'active') {
+      lockBtn = `<button type="button" class="btn btn-sm btn-light text-success" title="Tài khoản đang mở — Bấm để khóa tài khoản" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+    }
+
+    return `
+      <tr class="user-row-clickable" onclick="openUserDetail('${u.id}')">
+        <td><strong>${u.code}</strong></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="avatar-sm ${u.avatarBg || 'bg-primary text-white'} rounded-circle d-flex align-items-center justify-content-center" style="width:34px;height:34px;font-size:12px;font-weight:700">${initials}</div>
+            <div>
+              <div class="fw-bold text-dark">${u.name}</div>
+              <div class="text-muted" style="font-size: 11px;">${u.phone || '—'}</div>
+            </div>
+          </div>
+        </td>
+        <td>${u.email}</td>
+        <td>${getUserRoleBadge(u.role)}</td>
+        <td>${getUserStatusBadge(u.status)}</td>
+        <td class="text-end text-nowrap">
+          ${approveBtn}
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+          ${lockBtn}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function populateUserDetailModal(u) {
+  if (!u) return;
+  const avatarEl = document.getElementById('detailUserAvatar');
+  const nameEl = document.getElementById('detailUserName');
+  const badgesEl = document.getElementById('detailUserBadges');
+  const codeEl = document.getElementById('detailUserCode');
+  const phoneEl = document.getElementById('detailUserPhone');
+  const emailEl = document.getElementById('detailUserEmail');
+  const roleTextEl = document.getElementById('detailUserRoleText');
+  const classEl = document.getElementById('detailUserClass');
+  const deptEl = document.getElementById('detailUserDept');
+  const statusTextEl = document.getElementById('detailUserStatusText');
+  const actionsEl = document.getElementById('detailUserActions');
+
+  if (avatarEl) {
+    avatarEl.className = `rounded-circle ${u.avatarBg || 'bg-primary text-white'} d-flex align-items-center justify-content-center fw-bold shadow-sm`;
+    avatarEl.innerText = getUserInitials(u.name);
+  }
+  if (nameEl) nameEl.innerText = u.name;
+  if (badgesEl) badgesEl.innerHTML = `${getUserRoleBadge(u.role)} ${getUserStatusBadge(u.status)}`;
+  if (codeEl) codeEl.innerText = u.code;
+  if (phoneEl) phoneEl.innerText = u.phone || '—';
+  if (emailEl) emailEl.innerText = u.email;
+  if (roleTextEl) roleTextEl.innerHTML = getUserRoleLabel(u.role);
+  if (classEl) {
+    classEl.innerText = u.role === 'STUDENT' ? (u.studentClass || 'Chưa cập nhật') : 'Không áp dụng';
+  }
+  if (deptEl) deptEl.innerText = u.dept || '—';
+  if (statusTextEl) {
+    if (u.status === 'locked') {
+      statusTextEl.innerHTML = '<span class="text-danger"><i class="bi bi-lock-fill me-1"></i>Đang bị khóa</span>';
+    } else if (u.status === 'pending') {
+      statusTextEl.innerHTML = '<span class="text-warning"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>';
+    } else {
+      statusTextEl.innerHTML = '<span class="text-success"><i class="bi bi-unlock-fill me-1"></i>Đang hoạt động (Đang mở)</span>';
+    }
+  }
+
+  if (actionsEl) {
+    let btns = '';
+    if (u.status === 'pending') {
+      btns += `<button type="button" class="btn btn-success fw-semibold px-3" onclick="approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt tài khoản</button>`;
+    } else if (u.status === 'locked') {
+      btns += `<button type="button" class="btn btn-success fw-semibold px-3" onclick="toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill me-1"></i>Mở khóa tài khoản</button>`;
+    } else {
+      btns += `<button type="button" class="btn btn-danger fw-semibold px-3" onclick="toggleUserLock('${u.id}')"><i class="bi bi-lock-fill me-1"></i>Khóa tài khoản</button>`;
+    }
+    actionsEl.innerHTML = btns;
+  }
+}
+
+window.openUserDetail = function(id) {
+  const user = usersData.find(u => u.id === id);
+  const modalEl = document.getElementById('userDetailModal');
+  if (!user || !modalEl) return;
+
+  currentDetailUserId = id;
+  populateUserDetailModal(user);
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+window.approveUser = function(id) {
+  const user = usersData.find(u => u.id === id);
+  if (!user) return;
+
+  getSwalBootstrap().fire({
+    title: "Duyệt tài khoản?",
+    text: `Xác nhận kích hoạt tài khoản "${user.name}" (${user.code})?`,
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "Đồng ý, duyệt!",
+    cancelButtonText: "Hủy",
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      user.status = 'active';
+      renderUsersTable();
+      if (currentDetailUserId === id) {
+        populateUserDetailModal(user);
+      }
+      getSwalBootstrap().fire({
+        title: "Đã duyệt!",
+        text: `Tài khoản "${user.name}" đã chuyển sang trạng thái Đang hoạt động.`,
+        icon: "success"
+      });
+    }
+  });
+};
+
+window.toggleUserLock = function(id) {
+  const user = usersData.find(u => u.id === id);
+  if (!user) return;
+
+  const isLocked = user.status === 'locked';
+  getSwalBootstrap().fire({
+    title: isLocked ? "Mở khóa tài khoản?" : "Khóa tài khoản?",
+    text: isLocked
+      ? `Mở khóa để "${user.name}" (${user.code}) hoạt động trở lại?`
+      : `Tạm khóa tài khoản "${user.name}" (${user.code})?`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: isLocked ? "Mở khóa ngay!" : "Khóa tài khoản!",
+    cancelButtonText: "Hủy",
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      user.status = isLocked ? 'active' : 'locked';
+      renderUsersTable();
+      if (currentDetailUserId === id) {
+        populateUserDetailModal(user);
+      }
+      getSwalBootstrap().fire({
+        title: isLocked ? "Đã mở khóa!" : "Đã khóa tài khoản!",
+        text: isLocked ? `Tài khoản "${user.name}" đã hoạt động trở lại.` : `Tài khoản "${user.name}" đã bị tạm khóa.`,
+        icon: "success"
+      });
+    }
+  });
+};
+
 function initFilterAndSearch() {
   const userSearchInput = document.getElementById('userSearchInput');
-  if (userSearchInput) {
-    userSearchInput.addEventListener('keyup', (e) => {
-      const query = e.target.value.toLowerCase();
-      const rows = document.querySelectorAll('#userTableBody tr');
-      rows.forEach(r => {
-        const text = r.innerText.toLowerCase();
-        r.style.display = text.includes(query) ? '' : 'none';
+  const userRoleFilter = document.getElementById('userRoleFilter');
+  const userStatusFilter = document.getElementById('userStatusFilter');
+
+  if (userSearchInput) userSearchInput.addEventListener('input', renderUsersTable);
+  if (userRoleFilter) userRoleFilter.addEventListener('change', renderUsersTable);
+  if (userStatusFilter) userStatusFilter.addEventListener('change', renderUsersTable);
+
+  // Modal Thêm Trưởng Khoa
+  const formAddDean = document.getElementById('formAddDean');
+  const addDeanModalEl = document.getElementById('addDeanModal');
+  if (addDeanModalEl && formAddDean) {
+    addDeanModalEl.addEventListener('show.bs.modal', () => {
+      formAddDean.reset();
+      formAddDean.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+      formAddDean.querySelectorAll('.field-error-msg').forEach(el => el.classList.add('d-none'));
+    });
+
+    formAddDean.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nameEl = document.getElementById('deanNameInput');
+      const codeEl = document.getElementById('deanCodeInput');
+      const phoneEl = document.getElementById('deanPhoneInput');
+      const emailEl = document.getElementById('deanEmailInput');
+      const deptEl = document.getElementById('deanDeptSelect');
+
+      let hasErr = false;
+      const checkField = (el, errId) => {
+        const err = document.getElementById(errId);
+        if (!el || !el.value.trim()) {
+          if (el) el.classList.add('is-invalid');
+          if (err) err.classList.remove('d-none');
+          hasErr = true;
+        } else {
+          if (el) el.classList.remove('is-invalid');
+          if (err) err.classList.add('d-none');
+        }
+      };
+
+      checkField(nameEl, 'errorDeanName');
+      checkField(codeEl, 'errorDeanCode');
+      checkField(phoneEl, 'errorDeanPhone');
+      checkField(emailEl, 'errorDeanEmail');
+      checkField(deptEl, 'errorDeanDept');
+      if (hasErr) return;
+
+      const newDean = {
+        id: 'USR_' + Date.now(),
+        code: codeEl.value.trim(),
+        name: nameEl.value.trim(),
+        phone: phoneEl.value.trim(),
+        email: emailEl.value.trim(),
+        role: 'DEAN',
+        studentClass: '',
+        dept: deptEl.value,
+        status: 'active',
+        avatarBg: 'bg-dark text-white'
+      };
+
+      usersData.unshift(newDean);
+      renderUsersTable();
+
+      const bsModal = bootstrap.Modal.getInstance(addDeanModalEl);
+      if (bsModal) bsModal.hide();
+
+      getSwalBootstrap().fire({
+        title: "Đã tạo tài khoản Trưởng khoa!",
+        text: `${newDean.name} (${newDean.dept}) đã được kích hoạt ngay.`,
+        icon: "success",
+        confirmButtonText: "Hoàn tất"
       });
     });
   }
+
+  // Modal Thêm Người Dùng (Sinh viên / Giảng viên)
+  const formAddUser = document.getElementById('formAddUser');
+  const addUserModalEl = document.getElementById('addUserModal');
+  const newUserRole = document.getElementById('newUserRole');
+  const newUserClassGroup = document.getElementById('newUserClassGroup');
+
+  if (newUserRole && newUserClassGroup) {
+    newUserRole.addEventListener('change', () => {
+      if (newUserRole.value === 'STUDENT') {
+        newUserClassGroup.classList.remove('d-none');
+      } else {
+        newUserClassGroup.classList.add('d-none');
+      }
+    });
+  }
+
+  if (addUserModalEl && formAddUser) {
+    addUserModalEl.addEventListener('show.bs.modal', () => {
+      formAddUser.reset();
+      if (newUserClassGroup) newUserClassGroup.classList.remove('d-none');
+      formAddUser.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+      formAddUser.querySelectorAll('.field-error-msg').forEach(el => el.classList.add('d-none'));
+    });
+
+    formAddUser.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const roleVal = newUserRole ? newUserRole.value : 'STUDENT';
+      const codeEl = document.getElementById('newUserCode');
+      const nameEl = document.getElementById('newUserName');
+      const phoneEl = document.getElementById('newUserPhone');
+      const emailEl = document.getElementById('newUserEmail');
+      const deptEl = document.getElementById('newUserDept');
+      const classEl = document.getElementById('newUserClass');
+
+      if (!codeEl.value.trim() || !nameEl.value.trim()) {
+        if (!codeEl.value.trim()) {
+          codeEl.classList.add('is-invalid');
+          document.getElementById('errorNewUserCode')?.classList.remove('d-none');
+        }
+        if (!nameEl.value.trim()) {
+          nameEl.classList.add('is-invalid');
+          document.getElementById('errorNewUserName')?.classList.remove('d-none');
+        }
+        return;
+      }
+
+      const newUser = {
+        id: 'USR_' + Date.now(),
+        code: codeEl.value.trim(),
+        name: nameEl.value.trim(),
+        phone: phoneEl ? phoneEl.value.trim() : '',
+        email: emailEl ? emailEl.value.trim() : '',
+        role: roleVal,
+        studentClass: roleVal === 'STUDENT' && classEl ? classEl.value.trim() : '',
+        dept: deptEl ? deptEl.value : 'Khoa Công Nghệ Thông Tin',
+        status: 'active',
+        avatarBg: roleVal === 'TEACHER' ? 'bg-warning text-dark' : 'bg-primary text-white'
+      };
+
+      usersData.unshift(newUser);
+      renderUsersTable();
+
+      const bsModal = bootstrap.Modal.getInstance(addUserModalEl);
+      if (bsModal) bsModal.hide();
+
+      getSwalBootstrap().fire({
+        title: "Đã thêm người dùng!",
+        text: `${newUser.name} (${newUser.code}) đã được thêm vào danh sách.`,
+        icon: "success",
+        confirmButtonText: "Hoàn tất"
+      });
+    });
+  }
+
+  renderUsersTable();
 }
 
 // =========================================================================

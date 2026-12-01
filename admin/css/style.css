@@ -1259,6 +1259,33 @@ body {
   font-weight: 400;
 }
 
+/* User Management: Row clickable & Approve button */
+.user-row-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.user-row-clickable:hover td {
+  background-color: #f8fafc;
+}
+
+.btn-user-approve {
+  background-color: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  transition: all 0.2s ease;
+}
+
+.btn-user-approve:hover {
+  background-color: #10b981;
+  color: #ffffff;
+  border-color: #10b981;
+}
+
 /* Mobile responsive */
 @media (max-width: 991px) {
   .sidebar {

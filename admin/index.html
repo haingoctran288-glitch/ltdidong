@@ -9,7 +9,7 @@
   <!-- Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261127">
+  <link rel="stylesheet" href="css/style.css?v=20261127b">
 </head>
 <body>
 
@@ -236,118 +236,45 @@
           <div class="card-header-custom flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
               <h6 class="card-title-custom mb-0"><i class="bi bi-person-lines-fill text-primary"></i> Danh sách Tài khoản & Sinh viên</h6>
+              <span class="badge bg-light text-secondary border" id="userCountBadge">0 tài khoản</span>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <input type="text" id="userSearchInput" class="form-control form-control-sm" placeholder="Tìm theo tên, MSSV, Email..." style="width: 240px;">
-              <select class="form-select form-select-sm" style="width: 140px;">
-                <option value="">Tất cả vai trò</option>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <input type="text" id="userSearchInput" class="form-control form-control-sm" placeholder="Tìm theo tên, MSSV, Email..." style="width: 210px;">
+              <select class="form-select form-select-sm" id="userRoleFilter" style="width: 135px;">
+                <option value="all">Tất cả vai trò</option>
                 <option value="STUDENT">Sinh viên</option>
                 <option value="TEACHER">Giảng viên</option>
-                <option value="ADMIN">Quản trị viên</option>
+                <option value="DEAN">Trưởng khoa</option>
               </select>
-              <button class="btn btn-sm btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addUserModal">
+              <select class="form-select form-select-sm" id="userStatusFilter" style="width: 150px;">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="pending">Chờ duyệt</option>
+                <option value="locked">Đã tạm khóa</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnOpenAddDeanModal" data-bs-toggle="modal" data-bs-target="#addDeanModal">
+                <i class="bi bi-person-badge me-1"></i> + Thêm Trưởng Khoa
+              </button>
+              <button type="button" class="btn btn-sm btn-primary-custom" id="btnOpenAddUserModal" data-bs-toggle="modal" data-bs-target="#addUserModal">
                 <i class="bi bi-plus-lg me-1"></i> Thêm Người Dùng
               </button>
             </div>
           </div>
 
           <div class="table-responsive">
-            <table class="table table-custom">
+            <table class="table table-custom align-middle">
               <thead>
                 <tr>
                   <th>MSSV / ID</th>
                   <th>Họ và Tên</th>
                   <th>Email</th>
-                  <th>Lớp / Khoa</th>
                   <th>Vai Trò</th>
                   <th>Trạng Thái</th>
                   <th class="text-end">Hành Động</th>
                 </tr>
               </thead>
               <tbody id="userTableBody">
-                <tr>
-                  <td><strong>21050189</strong></td>
-                  <td>
-                    <div class="d-flex align-items-center gap-2">
-                      <div class="avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width:34px;height:34px;font-size:12px;font-weight:700">NA</div>
-                      <div>
-                        <div class="fw-bold">Nguyễn Văn An</div>
-                        <div class="text-muted" style="font-size: 11px;">0912 345 678</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>an.nv2105@student.edu.vn</td>
-                  <td>D19-CNTT01</td>
-                  <td><span class="badge bg-info-subtle text-info">Sinh viên</span></td>
-                  <td><span class="badge bg-success-subtle text-success">Đang hoạt động</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-sm btn-light text-primary" title="Chỉnh sửa"><i class="bi bi-pencil-square"></i></button>
-                    <button class="btn btn-sm btn-light text-danger" title="Khóa tài khoản" onclick="showToast('Đã khóa tài khoản!')"><i class="bi bi-lock-fill"></i></button>
-                  </td>
-                </tr>
-
-                <tr>
-                  <td><strong>21050234</strong></td>
-                  <td>
-                    <div class="d-flex align-items-center gap-2">
-                      <div class="avatar-sm bg-success text-white rounded-circle d-flex align-items-center justify-content-center" style="width:34px;height:34px;font-size:12px;font-weight:700">TM</div>
-                      <div>
-                        <div class="fw-bold">Trần Thị Mai</div>
-                        <div class="text-muted" style="font-size: 11px;">0988 765 432</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>mai.tt2105@student.edu.vn</td>
-                  <td>D19-CNTT02</td>
-                  <td><span class="badge bg-info-subtle text-info">Sinh viên</span></td>
-                  <td><span class="badge bg-success-subtle text-success">Đang hoạt động</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-sm btn-light text-primary" title="Chỉnh sửa"><i class="bi bi-pencil-square"></i></button>
-                    <button class="btn btn-sm btn-light text-danger" title="Khóa tài khoản" onclick="showToast('Đã khóa tài khoản!')"><i class="bi bi-lock-fill"></i></button>
-                  </td>
-                </tr>
-
-                <tr>
-                  <td><strong>GV00188</strong></td>
-                  <td>
-                    <div class="d-flex align-items-center gap-2">
-                      <div class="avatar-sm bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center" style="width:34px;height:34px;font-size:12px;font-weight:700">VT</div>
-                      <div>
-                        <div class="fw-bold">ThS. Nguyễn Văn A</div>
-                        <div class="text-muted" style="font-size: 11px;">0903 112 233</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>thang.nv@school.edu.vn</td>
-                  <td>Khoa CNTT</td>
-                  <td><span class="badge bg-warning-subtle text-warning">Giảng viên</span></td>
-                  <td><span class="badge bg-success-subtle text-success">Đang hoạt động</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-sm btn-light text-primary" title="Chỉnh sửa"><i class="bi bi-pencil-square"></i></button>
-                    <button class="btn btn-sm btn-light text-danger" title="Khóa tài khoản"><i class="bi bi-lock-fill"></i></button>
-                  </td>
-                </tr>
-
-                <tr>
-                  <td><strong>21050999</strong></td>
-                  <td>
-                    <div class="d-flex align-items-center gap-2">
-                      <div class="avatar-sm bg-secondary text-white rounded-circle d-flex align-items-center justify-content-center" style="width:34px;height:34px;font-size:12px;font-weight:700">HD</div>
-                      <div>
-                        <div class="fw-bold">Hoàng Minh Đức</div>
-                        <div class="text-muted" style="font-size: 11px;">0977 111 222</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>duc.hm2105@student.edu.vn</td>
-                  <td>D19-KT01</td>
-                  <td><span class="badge bg-info-subtle text-info">Sinh viên</span></td>
-                  <td><span class="badge bg-danger-subtle text-danger">Đã tạm khóa</span></td>
-                  <td class="text-end">
-                    <button class="btn btn-sm btn-light text-primary" title="Chỉnh sửa"><i class="bi bi-pencil-square"></i></button>
-                    <button class="btn btn-sm btn-light text-success" title="Mở khóa tài khoản" onclick="showToast('Đã mở khóa tài khoản!')"><i class="bi bi-unlock-fill"></i></button>
-                  </td>
-                </tr>
+                <!-- Populated dynamically by app.js -->
               </tbody>
             </table>
           </div>
@@ -1209,6 +1136,212 @@
     </div>
   </div>
 
+  <!-- MODAL: USER DETAIL (CHI TIẾT TÀI KHOẢN) -->
+  <div class="modal fade" id="userDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold shadow-sm" id="detailUserAvatar" style="width: 48px; height: 48px; font-size: 1.1rem;">NA</div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-1" id="detailUserName">Nguyễn Văn An</h5>
+              <div class="d-flex align-items-center gap-2" id="detailUserBadges"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing: 0.5px;">Thông tin liên hệ</div>
+            <div class="bg-light rounded-3 p-3 border">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Mã sinh viên / Tài khoản</span>
+                <strong class="text-dark small" id="detailUserCode"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Số điện thoại</span>
+                <strong class="text-dark small" id="detailUserPhone"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-secondary small">Email</span>
+                <strong class="text-primary small" id="detailUserEmail"></strong>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing: 0.5px;">Thông tin đào tạo & Trạng thái</div>
+            <div class="bg-light rounded-3 p-3 border">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Vai trò</span>
+                <span class="small fw-semibold" id="detailUserRoleText"></span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Lớp sinh viên</span>
+                <strong class="text-dark small" id="detailUserClass"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Khoa</span>
+                <strong class="text-dark small" id="detailUserDept"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-secondary small">Trạng thái tài khoản</span>
+                <span class="small fw-bold" id="detailUserStatusText"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top py-3 px-4 bg-light justify-content-between">
+          <button type="button" class="btn btn-light border fw-semibold px-3" data-bs-dismiss="modal">Đóng</button>
+          <div class="d-flex gap-2" id="detailUserActions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD DEAN (THÊM TÀI KHOẢN TRƯỞNG KHOA) -->
+  <div class="modal fade" id="addDeanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; font-size: 1.2rem;">
+              <i class="bi bi-person-badge-fill"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0">Thêm Tài khoản Trưởng khoa</h5>
+              <small class="text-muted">Cấp tài khoản quản trị cấp Khoa kích hoạt ngay</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <form id="formAddDean" novalidate>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-secondary">Họ và tên <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="deanNameInput" placeholder="VD: PGS.TS. Nguyễn Văn C">
+                <div class="field-error-msg d-none" id="errorDeanName"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập họ và tên</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Mã cán bộ / ID <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="deanCodeInput" placeholder="VD: TK00015">
+                <div class="field-error-msg d-none" id="errorDeanCode"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập mã cán bộ</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Số điện thoại <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="deanPhoneInput" placeholder="VD: 0909 123 456">
+                <div class="field-error-msg d-none" id="errorDeanPhone"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập số điện thoại</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-secondary">Email công vụ <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="deanEmailInput" placeholder="VD: truongkhoa.cntt@school.edu.vn">
+                <div class="field-error-msg d-none" id="errorDeanEmail"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập email hợp lệ</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-secondary">Khoa phụ trách <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="deanDeptSelect">
+                  <option value="" selected disabled>-- Chọn Khoa phụ trách --</option>
+                  <option value="Khoa Công Nghệ Thông Tin">Khoa Công Nghệ Thông Tin</option>
+                  <option value="Khoa Kinh Tế & Quản Trị">Khoa Kinh Tế & Quản Trị</option>
+                  <option value="Khoa Ngoại Ngữ">Khoa Ngoại Ngữ</option>
+                </select>
+                <div class="field-error-msg d-none" id="errorDeanDept"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn Khoa phụ trách</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Vai trò mặc định</label>
+                <input type="text" class="form-control bg-light fw-bold text-primary" value="Trưởng khoa" readonly>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Trạng thái</label>
+                <input type="text" class="form-control bg-light fw-bold text-success" value="Kích hoạt ngay" readonly>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Đóng</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm">
+              <i class="bi bi-check-circle me-1"></i> Tạo Tài khoản Trưởng khoa
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD USER (THÊM SINH VIÊN / GIẢNG VIÊN) -->
+  <div class="modal fade" id="addUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; font-size: 1.2rem;">
+              <i class="bi bi-person-plus-fill"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0">Thêm Người Dùng Mới</h5>
+              <small class="text-muted">Thêm tài khoản Sinh viên hoặc Giảng viên</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <form id="formAddUser" novalidate>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Vai trò <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="newUserRole">
+                  <option value="STUDENT" selected>Sinh viên</option>
+                  <option value="TEACHER">Giảng viên</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">MSSV / Mã CB <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="newUserCode" placeholder="VD: 21050888">
+                <div class="field-error-msg d-none" id="errorNewUserCode"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập MSSV / Mã</div>
+              </div>
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-secondary">Họ và tên <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="newUserName" placeholder="VD: Nguyễn Minh Tâm">
+                <div class="field-error-msg d-none" id="errorNewUserName"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập họ tên</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Số điện thoại <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="newUserPhone" placeholder="VD: 0912 888 999">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Email <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="newUserEmail" placeholder="VD: tam.nm@student.edu.vn">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Khoa <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="newUserDept">
+                  <option value="Khoa Công Nghệ Thông Tin">Khoa Công Nghệ Thông Tin</option>
+                  <option value="Khoa Kinh Tế & Quản Trị">Khoa Kinh Tế & Quản Trị</option>
+                  <option value="Khoa Ngoại Ngữ">Khoa Ngoại Ngữ</option>
+                </select>
+              </div>
+              <div class="col-md-6" id="newUserClassGroup">
+                <label class="form-label small fw-semibold text-secondary">Lớp sinh viên <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="newUserClass" placeholder="VD: CCQ2311E">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Đóng</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm">
+              <i class="bi bi-plus-circle me-1"></i> Thêm Người Dùng
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
 
@@ -1221,6 +1354,6 @@
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <!-- App JS -->
-  <script src="js/app.js?v=20261127"></script>
+  <script src="js/app.js?v=20261127b"></script>
 </body>
 </html>
