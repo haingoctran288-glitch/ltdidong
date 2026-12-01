@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFilterAndSearch();
   initScheduleViews();
   initAddScheduleModal();
+  initCourseClassesManager();
   initLostFoundAndMarket();
 });
 
@@ -572,6 +573,65 @@ function generateMockAttendanceStudents(count = 100) {
 
 const attendanceStudents = generateMockAttendanceStudents(100);
 
+// Dữ liệu mẫu Lớp học phần (liên thông với Lịch học & Điểm danh)
+let courseClassesData = [
+  {
+    id: 'CC_001',
+    code: 'CNTT-11',
+    course: 'Thực hành lập trình di động',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    teacher: 'Nguyễn Văn A',
+    studentMssvs: attendanceStudents.slice(0, 35).map(s => s.mssv)
+  },
+  {
+    id: 'CC_002',
+    code: 'CNTT-12',
+    course: 'Lập trình Java nâng cao (Spring Boot)',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    teacher: 'TS. Nguyễn Văn B',
+    studentMssvs: attendanceStudents.slice(20, 50).map(s => s.mssv)
+  },
+  {
+    id: 'CC_003',
+    code: 'KTPM-01',
+    course: 'Nhập môn lập trình',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    teacher: 'TS. Nguyễn Văn D',
+    studentMssvs: attendanceStudents.slice(50, 78).map(s => s.mssv)
+  },
+  {
+    id: 'CC_004',
+    code: 'KTPM-02',
+    course: 'Kiến trúc & Thiết kế Phần mềm',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    teacher: 'ThS. Nguyễn Văn C',
+    studentMssvs: attendanceStudents.slice(75, 100).map(s => s.mssv)
+  }
+];
+
+function getCourseClassBySectionOrCourse(classSection, courseName) {
+  if (typeof courseClassesData === 'undefined') return null;
+  if (classSection) {
+    const exact = courseClassesData.find(cc => cc.code === classSection && (!courseName || cc.course === courseName));
+    if (exact) return exact;
+    const byCode = courseClassesData.find(cc => cc.code === classSection);
+    if (byCode) return byCode;
+  }
+  if (courseName) {
+    return courseClassesData.find(cc => cc.course === courseName) || null;
+  }
+  return null;
+}
+
+function getEnrolledAttendanceStudents(classSection, courseName) {
+  const cc = getCourseClassBySectionOrCourse(classSection, courseName);
+  if (!cc || !Array.isArray(cc.studentMssvs)) {
+    return attendanceStudents;
+  }
+  const allowed = new Set(cc.studentMssvs);
+  return attendanceStudents.filter(st => allowed.has(st.mssv));
+}
+
 function getStudentAttendanceStatus(student, sessionKey) {
   if (Object.prototype.hasOwnProperty.call(student.records, sessionKey)) {
     return student.records[sessionKey];
@@ -984,8 +1044,19 @@ function renderAttendanceTable(highlightMssv = null) {
     </tr>
   `;
 
-  // 3. Filter Students (Always keeping fixed STT sort order)
-  const filteredStudents = attendanceStudents
+  // 3. Filter Students enrolled in active Lớp học phần (Always keeping fixed STT sort order)
+  const enrolledStudents = getEnrolledAttendanceStudents(activeSession ? activeSession.classSection : '', currentAttCourse);
+  const classFilterEl = document.getElementById('attClassFilter');
+  if (classFilterEl) {
+    const enrolledClasses = [...new Set(enrolledStudents.map(s => s.className))].sort();
+    if (currentAttClass !== 'all' && !enrolledClasses.includes(currentAttClass)) {
+      currentAttClass = 'all';
+    }
+    classFilterEl.innerHTML = '<option value="all">Tất cả lớp</option>' +
+      enrolledClasses.map(c => `<option value="${c}" ${c === currentAttClass ? 'selected' : ''}>${c}</option>`).join('');
+  }
+
+  const filteredStudents = enrolledStudents
     .filter(s => {
       const matchClass = currentAttClass === 'all' || s.className === currentAttClass;
       const matchSearch = !currentAttSearch ||
@@ -2922,6 +2993,7 @@ function initAddScheduleModal() {
   const typeBtns = document.querySelectorAll('.schedule-type-btn');
   const deptSelect = document.getElementById('modalSelectDept');
   const courseSelect = document.getElementById('modalSelectCourse');
+  const modalCourseClassSelect = document.getElementById('modalSelectCourseClass');
   const teacherClassGrid = document.getElementById('teacherClassGrid');
   const teacherSelect = document.getElementById('modalSelectTeacher');
   const teacherLabel = document.getElementById('modalLabelTeacher');
@@ -3052,6 +3124,18 @@ function initAddScheduleModal() {
     }
   }
 
+  function populateCourseClassQuickSelect(preselectedCode = '') {
+    if (!modalCourseClassSelect || typeof courseClassesData === 'undefined') return;
+    modalCourseClassSelect.innerHTML = '<option value="">-- Tự chọn thủ công bên dưới hoặc chọn Lớp học phần --</option>' +
+      courseClassesData.map(cc => `<option value="${cc.id}">${cc.code} — ${cc.course} (${cc.teacher} • ${cc.studentMssvs.length} SV)</option>`).join('');
+    if (preselectedCode) {
+      const matched = courseClassesData.find(cc => cc.code === preselectedCode);
+      modalCourseClassSelect.value = matched ? matched.id : '';
+    } else {
+      modalCourseClassSelect.value = '';
+    }
+  }
+
   function populateDeptChildren(deptId, prefill = {}) {
     if (!deptId) {
       courseSelect.disabled = true;
@@ -3076,9 +3160,15 @@ function initAddScheduleModal() {
       return;
     }
 
-    const courses = MOCK_DATA.courses[deptId] || [];
-    const teachers = MOCK_DATA.teachers[deptId] || [];
-    const sections = (MOCK_DATA.classSections && MOCK_DATA.classSections[deptId]) || ['CNTT-11', 'CNTT-12'];
+    const deptObj = MOCK_DATA.departments.find(d => d.id === deptId);
+    const deptName = deptObj ? deptObj.name : '';
+    const extraClasses = typeof courseClassesData !== 'undefined'
+      ? courseClassesData.filter(cc => cc.dept === deptName)
+      : [];
+
+    const courses = [...new Set([...(MOCK_DATA.courses[deptId] || []), ...extraClasses.map(cc => cc.course), ...(prefill.course ? [prefill.course] : [])])];
+    const teachers = [...new Set([...(MOCK_DATA.teachers[deptId] || []), ...extraClasses.map(cc => cc.teacher), ...(prefill.teacher ? [prefill.teacher] : [])])];
+    const sections = [...new Set([...((MOCK_DATA.classSections && MOCK_DATA.classSections[deptId]) || ['CNTT-11', 'CNTT-12']), ...extraClasses.map(cc => cc.code), ...(prefill.classSection ? [prefill.classSection] : [])])];
 
     courseSelect.disabled = false;
     courseSelect.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
@@ -3146,6 +3236,7 @@ function initAddScheduleModal() {
     if (teacherLabel) teacherLabel.innerHTML = 'Giảng viên phụ trách <span class="text-danger">*</span>';
 
     // C. Reset Khoa, Môn học, Giảng viên, Giám thị 2, Lớp học phần (Disabled chờ chọn Khoa)
+    populateCourseClassQuickSelect('');
     deptSelect.innerHTML = '<option value="" selected disabled>-- Chọn Khoa / Viện --</option>' +
       MOCK_DATA.departments.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
     deptSelect.value = '';
@@ -3222,6 +3313,7 @@ function initAddScheduleModal() {
     applyScheduleTypeUI(editType);
 
     // Tìm Khoa phù hợp theo tên khoa hoặc tên môn
+    populateCourseClassQuickSelect(item.classSection || '');
     let matchedDept = MOCK_DATA.departments.find(d => d.name === item.dept);
     if (!matchedDept) {
       matchedDept = MOCK_DATA.departments.find(d => (MOCK_DATA.courses[d.id] || []).includes(item.course)) || MOCK_DATA.departments[0];
@@ -3338,7 +3430,28 @@ function initAddScheduleModal() {
     });
   });
 
-  // 3. Thao tác tuần tự: Khoa -> Môn học, Giảng viên, Giám thị 2 & Lớp học phần
+  // 3. Thao tác tuần tự: Lớp học phần (nhanh) hoặc Khoa -> Môn học, Giảng viên, Giám thị 2 & Lớp học phần
+  if (modalCourseClassSelect) {
+    modalCourseClassSelect.addEventListener('change', () => {
+      const ccId = modalCourseClassSelect.value;
+      if (!ccId || typeof courseClassesData === 'undefined') return;
+      const cc = courseClassesData.find(x => x.id === ccId);
+      if (!cc) return;
+
+      const matchedDept = MOCK_DATA.departments.find(d => d.name === cc.dept) || MOCK_DATA.departments[0];
+      if (matchedDept) {
+        deptSelect.value = matchedDept.id;
+        clearFieldError(deptSelect, 'errorDept');
+        populateDeptChildren(matchedDept.id, {
+          course: cc.course,
+          teacher: cc.teacher,
+          classSection: cc.code
+        });
+        triggerConflictCheck();
+      }
+    });
+  }
+
   deptSelect.addEventListener('change', () => {
     clearFieldError(deptSelect, 'errorDept');
     populateDeptChildren(deptSelect.value);
@@ -4654,3 +4767,513 @@ function initLostFoundAndMarket() {
   renderLostFoundGrid();
   renderMarketGrid();
 }
+
+// =========================================================================
+// 11. Course Class Management (Quản lý Lớp học phần trong Lịch học & Lịch thi)
+// =========================================================================
+let currentScheduleMainTab = 'calendar'; // 'calendar' | 'classes'
+let editingCourseClassId = null;
+let ccTempSelectedMssvs = new Set();
+
+function getSystemTeachersList() {
+  const fromUsers = typeof usersData !== 'undefined'
+    ? usersData.filter(u => u.role === 'TEACHER' && u.status === 'active').map(u => u.name)
+    : [];
+  const fromMock = typeof MOCK_DATA !== 'undefined' && MOCK_DATA.teachers
+    ? Object.values(MOCK_DATA.teachers).flat()
+    : [];
+  return [...new Set([...fromUsers, ...fromMock])].filter(Boolean);
+}
+
+function renderCourseClassesTable() {
+  const tbody = document.getElementById('courseClassesTableBody');
+  const countBadge = document.getElementById('courseClassCountBadge');
+  const searchInput = document.getElementById('courseClassSearchInput');
+  if (!tbody) return;
+
+  if (countBadge) {
+    countBadge.innerText = courseClassesData.length;
+  }
+
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const filtered = courseClassesData.filter(cc => {
+    if (!query) return true;
+    return cc.code.toLowerCase().includes(query) ||
+      cc.course.toLowerCase().includes(query) ||
+      cc.teacher.toLowerCase().includes(query) ||
+      cc.dept.toLowerCase().includes(query);
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="text-center py-5 text-muted">
+          <i class="bi bi-collection fs-3 d-block mb-2"></i>
+          Chưa có lớp học phần nào phù hợp với từ khóa tìm kiếm.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(cc => `
+    <tr>
+      <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-bold">${cc.code}</span></td>
+      <td><div class="fw-bold text-dark">${cc.course}</div></td>
+      <td><span class="text-secondary small">${cc.dept}</span></td>
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-person-workspace text-primary"></i>
+          <span class="fw-semibold text-dark">${cc.teacher}</span>
+        </div>
+      </td>
+      <td class="text-center">
+        <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">${cc.studentMssvs.length} SV</span>
+      </td>
+      <td class="text-end text-nowrap">
+        <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết lớp học phần" onclick="openCourseClassDetail('${cc.id}')">
+          <i class="bi bi-eye me-1"></i>Chi tiết
+        </button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa lớp học phần" onclick="openEditCourseClassModal('${cc.id}')">
+          <i class="bi bi-pencil-square me-1"></i>Sửa
+        </button>
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa lớp học phần" onclick="deleteCourseClass('${cc.id}')">
+          <i class="bi bi-trash3 me-1"></i>Xóa
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function syncUsersStudentsToAttendancePool() {
+  if (typeof usersData === 'undefined') return;
+  const existingMssvs = new Set(attendanceStudents.map(s => s.mssv));
+  usersData.forEach(u => {
+    if (u.role === 'STUDENT' && u.status === 'active' && u.code && !existingMssvs.has(u.code)) {
+      existingMssvs.add(u.code);
+      attendanceStudents.push({
+        stt: attendanceStudents.length + 1,
+        mssv: u.code,
+        name: u.name,
+        dob: '15/08/2003',
+        className: u.studentClass || 'D21-CNTT01',
+        records: {}
+      });
+    }
+  });
+}
+
+function getEligibleCourseClassStudents() {
+  syncUsersStudentsToAttendancePool();
+  const userStatusByCode = new Map();
+  if (typeof usersData !== 'undefined') {
+    usersData.forEach(u => {
+      if (u.role === 'STUDENT' && u.code) {
+        userStatusByCode.set(u.code, u.status);
+      }
+    });
+  }
+  return attendanceStudents.filter(st => {
+    const status = userStatusByCode.get(st.mssv);
+    // Chỉ lấy sinh viên Đang hoạt động (loại bỏ pending hoặc locked)
+    return !status || status === 'active';
+  });
+}
+
+function updateCourseClassSelectedBadge() {
+  const badge = document.getElementById('ccSelectedCountBadge');
+  if (badge) {
+    badge.innerText = `Đã chọn: ${ccTempSelectedMssvs.size} sinh viên`;
+  }
+  if (ccTempSelectedMssvs.size > 0) {
+    const errStu = document.getElementById('errorCcStudents');
+    const checklist = document.getElementById('ccStudentChecklist');
+    if (errStu) errStu.classList.add('d-none');
+    if (checklist) checklist.classList.remove('border-danger');
+  }
+}
+
+function getFilteredChecklistStudents() {
+  const searchEl = document.getElementById('ccStudentSearchInput');
+  const classEl = document.getElementById('ccStudentClassFilter');
+  const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const classVal = classEl ? classEl.value : 'all';
+
+  return getEligibleCourseClassStudents().filter(st => {
+    const matchClass = classVal === 'all' || st.className === classVal;
+    const matchSearch = !query ||
+      st.name.toLowerCase().includes(query) ||
+      st.mssv.toLowerCase().includes(query);
+    return matchClass && matchSearch;
+  });
+}
+
+function renderCourseClassStudentChecklist() {
+  const container = document.getElementById('ccStudentChecklist');
+  if (!container) return;
+
+  const filtered = getFilteredChecklistStudents();
+  updateCourseClassSelectedBadge();
+
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="text-center py-4 text-muted small">Không tìm thấy sinh viên nào phù hợp.</div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(st => {
+    const isChecked = ccTempSelectedMssvs.has(st.mssv);
+    return `
+      <label class="d-flex align-items-center justify-content-between px-2 py-2 border-bottom rounded-2" style="cursor: pointer;">
+        <div class="d-flex align-items-center gap-2">
+          <input type="checkbox" class="form-check-input mt-0 cc-student-checkbox" value="${st.mssv}" ${isChecked ? 'checked' : ''}>
+          <div>
+            <div class="fw-semibold text-dark small">${st.name}</div>
+            <div class="text-muted" style="font-size: 11px;">MSSV: ${st.mssv}</div>
+          </div>
+        </div>
+        <span class="badge bg-light text-secondary border">${st.className}</span>
+      </label>
+    `;
+  }).join('');
+
+  container.querySelectorAll('.cc-student-checkbox').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) ccTempSelectedMssvs.add(cb.value);
+      else ccTempSelectedMssvs.delete(cb.value);
+      updateCourseClassSelectedBadge();
+    });
+  });
+}
+
+function prepareCourseClassModal(cc = null) {
+  const modalEl = document.getElementById('courseClassModal');
+  const titleEl = document.getElementById('courseClassModalTitle');
+  const codeEl = document.getElementById('ccCodeInput');
+  const courseEl = document.getElementById('ccCourseInput');
+  const deptEl = document.getElementById('ccDeptSelect');
+  const teacherEl = document.getElementById('ccTeacherSelect');
+  const searchEl = document.getElementById('ccStudentSearchInput');
+  const classEl = document.getElementById('ccStudentClassFilter');
+  const submitBtn = document.getElementById('btnSubmitCourseClass');
+  if (!modalEl) return;
+
+  document.querySelectorAll('#formCourseClass .is-invalid').forEach(el => el.classList.remove('is-invalid'));
+  document.querySelectorAll('#formCourseClass .field-error-msg').forEach(el => el.classList.add('d-none'));
+  const checklistEl = document.getElementById('ccStudentChecklist');
+  if (checklistEl) checklistEl.classList.remove('border-danger');
+
+  if (teacherEl) {
+    const teachers = getSystemTeachersList();
+    teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
+      teachers.map(t => `<option value="${t}">${t}</option>`).join('');
+  }
+
+  if (classEl) {
+    const uniqueClasses = [...new Set(getEligibleCourseClassStudents().map(s => s.className))].sort();
+    classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
+      uniqueClasses.map(c => `<option value="${c}">${c}</option>`).join('');
+    classEl.value = 'all';
+  }
+  if (searchEl) searchEl.value = '';
+
+  if (cc) {
+    editingCourseClassId = cc.id;
+    if (titleEl) titleEl.innerText = `Chỉnh sửa Lớp học phần (${cc.code})`;
+    if (codeEl) codeEl.value = cc.code;
+    if (courseEl) courseEl.value = cc.course;
+    if (deptEl) deptEl.value = cc.dept;
+    if (teacherEl) teacherEl.value = cc.teacher;
+    if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Thay Đổi';
+    ccTempSelectedMssvs = new Set(cc.studentMssvs || []);
+  } else {
+    editingCourseClassId = null;
+    if (titleEl) titleEl.innerText = 'Tạo Lớp học phần mới';
+    if (codeEl) codeEl.value = '';
+    if (courseEl) courseEl.value = '';
+    if (deptEl) deptEl.value = 'Khoa Công Nghệ Thông Tin';
+    if (teacherEl) teacherEl.value = '';
+    if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần';
+    ccTempSelectedMssvs = new Set();
+  }
+
+  renderCourseClassStudentChecklist();
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+window.openEditCourseClassModal = function(id) {
+  const cc = courseClassesData.find(x => x.id === id);
+  if (!cc) return;
+  prepareCourseClassModal(cc);
+};
+
+window.deleteCourseClass = function(id) {
+  const cc = courseClassesData.find(x => x.id === id);
+  if (!cc) return;
+
+  getSwalBootstrap().fire({
+    title: 'Xóa lớp học phần?',
+    text: `Xác nhận xóa lớp "${cc.code} — ${cc.course}" khỏi hệ thống?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Xóa ngay',
+    cancelButtonText: 'Hủy',
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      courseClassesData = courseClassesData.filter(x => x.id !== id);
+      renderCourseClassesTable();
+      renderAttendanceTable();
+      getSwalBootstrap().fire({
+        title: 'Đã xóa!',
+        text: `Đã xóa lớp học phần "${cc.code}".`,
+        icon: 'success'
+      });
+    }
+  });
+};
+
+function switchScheduleMainTab(tab) {
+  currentScheduleMainTab = tab;
+  const isClasses = tab === 'classes';
+
+  document.querySelectorAll('#scheduleMainTabNav [data-sched-main-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.schedMainTab === tab);
+  });
+
+  const monthWrap = document.getElementById('scheduleMonthPickerWrap');
+  const calControls = document.getElementById('scheduleCalendarControls');
+  const calBody = document.getElementById('scheduleCalendarBody');
+  const clsControls = document.getElementById('scheduleClassesControls');
+  const clsView = document.getElementById('scheduleClassesView');
+
+  if (monthWrap) monthWrap.classList.toggle('d-none', isClasses);
+  if (calControls) {
+    calControls.classList.toggle('d-none', isClasses);
+    calControls.classList.toggle('d-flex', !isClasses);
+  }
+  if (calBody) calBody.classList.toggle('d-none', isClasses);
+  if (clsControls) {
+    clsControls.classList.toggle('d-none', !isClasses);
+    clsControls.classList.toggle('d-flex', isClasses);
+  }
+  if (clsView) clsView.classList.toggle('d-none', !isClasses);
+}
+
+function initCourseClassesManager() {
+  document.querySelectorAll('#scheduleMainTabNav [data-sched-main-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.schedMainTab;
+      if (next) switchScheduleMainTab(next);
+    });
+  });
+
+  const searchInput = document.getElementById('courseClassSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', renderCourseClassesTable);
+  }
+
+  const btnCreate = document.getElementById('btnOpenCreateCourseClassModal');
+  if (btnCreate) {
+    btnCreate.addEventListener('click', () => prepareCourseClassModal(null));
+  }
+
+  const stuSearch = document.getElementById('ccStudentSearchInput');
+  const stuClass = document.getElementById('ccStudentClassFilter');
+  const btnSelAll = document.getElementById('btnCcSelectAllFiltered');
+  const btnClrAll = document.getElementById('btnCcClearAllFiltered');
+
+  if (stuSearch) stuSearch.addEventListener('input', renderCourseClassStudentChecklist);
+  if (stuClass) stuClass.addEventListener('change', renderCourseClassStudentChecklist);
+  if (btnSelAll) {
+    btnSelAll.addEventListener('click', () => {
+      getFilteredChecklistStudents().forEach(st => ccTempSelectedMssvs.add(st.mssv));
+      renderCourseClassStudentChecklist();
+    });
+  }
+  if (btnClrAll) {
+    btnClrAll.addEventListener('click', () => {
+      getFilteredChecklistStudents().forEach(st => ccTempSelectedMssvs.delete(st.mssv));
+      renderCourseClassStudentChecklist();
+    });
+  }
+
+  const form = document.getElementById('formCourseClass');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const codeEl = document.getElementById('ccCodeInput');
+      const courseEl = document.getElementById('ccCourseInput');
+      const deptEl = document.getElementById('ccDeptSelect');
+      const teacherEl = document.getElementById('ccTeacherSelect');
+
+      let hasErr = false;
+      const checkReq = (el, errId) => {
+        const err = document.getElementById(errId);
+        if (!el || !el.value.trim()) {
+          if (el) el.classList.add('is-invalid');
+          if (err) err.classList.remove('d-none');
+          hasErr = true;
+        } else {
+          if (el) el.classList.remove('is-invalid');
+          if (err) err.classList.add('d-none');
+        }
+      };
+
+      checkReq(codeEl, 'errorCcCode');
+      checkReq(courseEl, 'errorCcCourse');
+      checkReq(teacherEl, 'errorCcTeacher');
+
+      const errStudentsEl = document.getElementById('errorCcStudents');
+      const checklistBoxEl = document.getElementById('ccStudentChecklist');
+      if (ccTempSelectedMssvs.size === 0) {
+        if (errStudentsEl) errStudentsEl.classList.remove('d-none');
+        if (checklistBoxEl) checklistBoxEl.classList.add('border-danger');
+        hasErr = true;
+      } else {
+        if (errStudentsEl) errStudentsEl.classList.add('d-none');
+        if (checklistBoxEl) checklistBoxEl.classList.remove('border-danger');
+      }
+
+      if (hasErr) return;
+
+      const codeVal = codeEl.value.trim();
+      const dup = courseClassesData.find(x => x.code.toLowerCase() === codeVal.toLowerCase() && x.id !== editingCourseClassId);
+      if (dup) {
+        codeEl.classList.add('is-invalid');
+        const errCode = document.getElementById('errorCcCode');
+        if (errCode) {
+          errCode.innerHTML = `<i class="bi bi-exclamation-circle-fill"></i> Mã lớp "${codeVal}" đã tồn tại`;
+          errCode.classList.remove('d-none');
+        }
+        return;
+      }
+
+      const payload = {
+        id: editingCourseClassId || ('CC_' + Date.now()),
+        code: codeVal,
+        course: courseEl.value.trim(),
+        dept: deptEl ? deptEl.value : 'Khoa Công Nghệ Thông Tin',
+        teacher: teacherEl.value,
+        studentMssvs: Array.from(ccTempSelectedMssvs)
+      };
+
+      if (editingCourseClassId) {
+        const idx = courseClassesData.findIndex(x => x.id === editingCourseClassId);
+        const oldCode = idx !== -1 ? courseClassesData[idx].code : '';
+        if (idx !== -1) courseClassesData[idx] = payload;
+
+        // Đồng bộ lịch học/thi gắn với lớp học phần này
+        if (typeof schedulesData !== 'undefined') {
+          schedulesData.forEach(s => {
+            if (s.classSection === oldCode || s.classSection === payload.code) {
+              s.classSection = payload.code;
+              s.course = payload.course;
+              s.teacher = payload.teacher;
+              s.dept = payload.dept;
+            }
+          });
+        }
+      } else {
+        courseClassesData.unshift(payload);
+      }
+
+      renderCourseClassesTable();
+      if (typeof renderScheduleUI === 'function') renderScheduleUI();
+      if (typeof refreshAttendanceCourseOptions === 'function') refreshAttendanceCourseOptions();
+      if (typeof renderAttendanceTable === 'function') renderAttendanceTable();
+      if (typeof updateQRCardContext === 'function') updateQRCardContext(false);
+
+      const modalEl = document.getElementById('courseClassModal');
+      const bsModal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+      if (bsModal) bsModal.hide();
+
+      getSwalBootstrap().fire({
+        title: editingCourseClassId ? 'Đã cập nhật lớp học phần!' : 'Đã tạo lớp học phần!',
+        text: `${payload.code} — ${payload.course} (${payload.studentMssvs.length} sinh viên)`,
+        icon: 'success',
+        confirmButtonText: 'Hoàn tất'
+      });
+    });
+  }
+
+  const detailSearch = document.getElementById('ccDetailStudentSearch');
+  if (detailSearch) {
+    detailSearch.addEventListener('input', renderCourseClassDetailStudents);
+  }
+
+  const btnDetailEdit = document.getElementById('btnCcDetailEdit');
+  if (btnDetailEdit) {
+    btnDetailEdit.addEventListener('click', () => {
+      if (!currentDetailCourseClassId) return;
+      const targetId = currentDetailCourseClassId;
+      const detailModalEl = document.getElementById('courseClassDetailModal');
+      const bsDetail = detailModalEl ? bootstrap.Modal.getInstance(detailModalEl) : null;
+      if (bsDetail) bsDetail.hide();
+      setTimeout(() => {
+        openEditCourseClassModal(targetId);
+      }, 150);
+    });
+  }
+
+  renderCourseClassesTable();
+  switchScheduleMainTab('calendar');
+}
+
+let currentDetailCourseClassId = null;
+
+function renderCourseClassDetailStudents() {
+  const tbody = document.getElementById('ccDetailStudentsBody');
+  const searchEl = document.getElementById('ccDetailStudentSearch');
+  if (!tbody || !currentDetailCourseClassId) return;
+
+  const cc = courseClassesData.find(x => x.id === currentDetailCourseClassId);
+  if (!cc) return;
+
+  syncUsersStudentsToAttendancePool();
+  const allowed = new Set(cc.studentMssvs || []);
+  const query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+  const students = attendanceStudents
+    .filter(st => allowed.has(st.mssv))
+    .filter(st => !query || st.name.toLowerCase().includes(query) || st.mssv.toLowerCase().includes(query));
+
+  if (students.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted small">Không tìm thấy sinh viên nào phù hợp.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = students.map((st, idx) => `
+    <tr>
+      <td class="text-center text-muted fw-semibold">${idx + 1}</td>
+      <td><strong class="text-dark">${st.mssv}</strong></td>
+      <td class="fw-semibold text-dark">${st.name}</td>
+      <td><span class="badge bg-light text-secondary border">${st.className}</span></td>
+    </tr>
+  `).join('');
+}
+
+window.openCourseClassDetail = function(id) {
+  const cc = courseClassesData.find(x => x.id === id);
+  const modalEl = document.getElementById('courseClassDetailModal');
+  if (!cc || !modalEl) return;
+
+  currentDetailCourseClassId = id;
+  const codeBadge = document.getElementById('ccDetailCodeBadge');
+  const titleEl = document.getElementById('ccDetailCourseTitle');
+  const deptSub = document.getElementById('ccDetailDeptText');
+  const teacherEl = document.getElementById('ccDetailTeacher');
+  const deptEl = document.getElementById('ccDetailDept');
+  const sizeBadge = document.getElementById('ccDetailSizeBadge');
+  const searchEl = document.getElementById('ccDetailStudentSearch');
+
+  if (codeBadge) codeBadge.innerText = cc.code;
+  if (titleEl) titleEl.innerText = cc.course;
+  if (deptSub) deptSub.innerText = cc.dept;
+  if (teacherEl) teacherEl.innerText = cc.teacher;
+  if (deptEl) deptEl.innerText = cc.dept;
+  if (sizeBadge) sizeBadge.innerText = `${(cc.studentMssvs || []).length} SV`;
+  if (searchEl) searchEl.value = '';
+
+  renderCourseClassDetailStudents();
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};

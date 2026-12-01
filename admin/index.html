@@ -9,7 +9,7 @@
   <!-- Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261201j">
+  <link rel="stylesheet" href="css/style.css?v=20261201m">
 </head>
 <body>
 
@@ -308,11 +308,21 @@
       <section id="section-schedules" class="page-section d-none">
         <div class="content-card">
           <div class="card-header-custom flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
               <h6 class="card-title-custom mb-0"><i class="bi bi-calendar3 text-primary"></i> Quản lý Lịch học & Lịch thi</h6>
 
+              <div class="schedule-nav-segmented" id="scheduleMainTabNav" role="tablist" aria-label="Chế độ quản lý đào tạo">
+                <button type="button" class="btn btn-sm active" data-sched-main-tab="calendar">
+                  <i class="bi bi-calendar-week me-1"></i>Lịch học & Lịch thi
+                </button>
+                <button type="button" class="btn btn-sm" data-sched-main-tab="classes">
+                  <i class="bi bi-collection me-1"></i>Lớp học phần
+                  <span class="badge rounded-pill bg-primary-subtle text-primary ms-1" id="courseClassCountBadge">0</span>
+                </button>
+              </div>
+
               <!-- Nút chọn Tháng / Năm có Popup (Chuẩn như ảnh 1) -->
-              <div class="month-year-picker-container">
+              <div class="month-year-picker-container" id="scheduleMonthPickerWrap">
                 <button type="button" class="btn-month-year-trigger" id="monthYearPickerBtn">
                   <span id="currentMonthYearLabel">tháng 11, 2026</span>
                   <i class="bi bi-caret-down-fill text-muted" style="font-size: 0.72rem;"></i>
@@ -354,7 +364,7 @@
               </div>
             </div>
             
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center gap-2 flex-wrap" id="scheduleCalendarControls">
               <!-- Segmented Control [ Ngày | Tuần | Tháng ] -->
               <div class="schedule-nav-segmented" id="scheduleSegmentedNav">
                 <button type="button" class="nav-btn" data-subview="subview-day">Ngày</button>
@@ -366,9 +376,16 @@
                 <i class="bi bi-plus-circle me-1"></i> Thêm Lịch
               </button>
             </div>
+
+            <div class="d-none align-items-center gap-2 flex-wrap" id="scheduleClassesControls">
+              <input type="text" id="courseClassSearchInput" class="form-control form-control-sm" placeholder="Tìm mã lớp, môn học, giảng viên..." style="width: 240px;">
+              <button type="button" class="btn btn-sm btn-primary-custom" id="btnOpenCreateCourseClassModal">
+                <i class="bi bi-plus-lg me-1"></i> Tạo lớp học phần
+              </button>
+            </div>
           </div>
 
-          <div class="p-4">
+          <div class="p-4" id="scheduleCalendarBody">
 
             <!-- ================= 3.1 SUBVIEW: TUẦN ================= -->
             <div id="subview-week" class="schedule-subview">
@@ -500,6 +517,27 @@
               <div id="dayCardsContainer" class="mt-3"></div>
             </div>
 
+          </div>
+
+          <!-- ================= 3.4 TAB: QUẢN LÝ LỚP HỌC PHẦN ================= -->
+          <div id="scheduleClassesView" class="d-none">
+            <div class="table-responsive">
+              <table class="table table-custom align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Mã Lớp HP</th>
+                    <th>Tên Môn Học</th>
+                    <th>Khoa / Viện</th>
+                    <th>Giảng Viên Phụ Trách</th>
+                    <th class="text-center">Sĩ Số</th>
+                    <th class="text-end">Hành Động</th>
+                  </tr>
+                </thead>
+                <tbody id="courseClassesTableBody">
+                  <!-- Populated dynamically by app.js -->
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -827,6 +865,13 @@
               <label class="form-label fw-bold text-dark d-flex align-items-center gap-1 mb-2">
                 <i class="bi bi-mortarboard-fill text-primary"></i> 2. Thông tin môn học & giảng viên
               </label>
+
+              <div class="mb-3 p-3 rounded-3 bg-primary-subtle bg-opacity-50 border border-primary-subtle">
+                <label class="form-label small fw-bold text-primary mb-1"><i class="bi bi-collection me-1"></i>Chọn nhanh từ Lớp học phần đã tạo (Tự động điền Môn, GV &amp; SV)</label>
+                <select class="form-select form-select-sm" id="modalSelectCourseClass">
+                  <option value="">-- Tự chọn thủ công bên dưới hoặc chọn Lớp học phần --</option>
+                </select>
+              </div>
               
               <div class="row g-3">
                 <!-- Chọn Khoa -->
@@ -1286,6 +1331,160 @@
     </div>
   </div>
 
+  <!-- MODAL: TẠO / CHỈNH SỬA LỚP HỌC PHẦN -->
+  <div class="modal fade" id="courseClassModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; font-size: 1.2rem;">
+              <i class="bi bi-collection-fill"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="courseClassModalTitle">Tạo Lớp học phần mới</h5>
+              <small class="text-muted">Chọn Giảng viên phụ trách &amp; Sinh viên từ danh sách hệ thống</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <form id="formCourseClass" novalidate>
+          <div class="modal-body p-4" style="max-height: 75vh; overflow-y: auto;">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary">Mã lớp học phần <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="ccCodeInput" placeholder="VD: KTPM-01, CNTT-11">
+                <div class="field-error-msg d-none" id="errorCcCode"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập mã lớp học phần</div>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold text-secondary">Tên môn học <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="ccCourseInput" placeholder="VD: Nhập môn lập trình, Lập trình di động">
+                <div class="field-error-msg d-none" id="errorCcCourse"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập tên môn học</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Khoa / Viện đào tạo <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="ccDeptSelect">
+                  <option value="Khoa Công Nghệ Thông Tin">Khoa Công Nghệ Thông Tin</option>
+                  <option value="Khoa Kinh Tế & Quản Trị">Khoa Kinh Tế & Quản Trị</option>
+                  <option value="Khoa Ngoại Ngữ">Khoa Ngoại Ngữ</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Giảng viên phụ trách <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="ccTeacherSelect">
+                  <option value="" selected disabled>-- Chọn Giảng viên --</option>
+                </select>
+                <div class="field-error-msg d-none" id="errorCcTeacher"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn giảng viên phụ trách</div>
+              </div>
+            </div>
+
+            <div class="border rounded-4 p-3 bg-light">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <label class="form-label fw-bold text-dark mb-0"><i class="bi bi-people-fill text-primary me-1"></i>Danh sách Sinh viên vào lớp</label>
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1" id="ccSelectedCountBadge">Đã chọn: 0 sinh viên</span>
+              </div>
+
+              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <input type="text" id="ccStudentSearchInput" class="form-control form-control-sm flex-grow-1" placeholder="Tìm theo tên hoặc MSSV..." style="min-width: 170px;">
+                <select id="ccStudentClassFilter" class="form-select form-select-sm" style="width: 215px;">
+                  <option value="all">Tất cả lớp hành chính</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnCcSelectAllFiltered">Chọn tất cả</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCcClearAllFiltered">Bỏ chọn</button>
+              </div>
+
+              <div id="ccStudentChecklist" class="bg-white border rounded-3 p-2" style="max-height: 240px; overflow-y: auto;">
+                <!-- Populated dynamically by app.js -->
+              </div>
+              <div class="field-error-msg d-none mt-2" id="errorCcStudents"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn ít nhất 1 sinh viên vào lớp học phần</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm" id="btnSubmitCourseClass">
+              <i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHI TIẾT LỚP HỌC PHẦN -->
+  <div class="modal fade" id="courseClassDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 44px; height: 44px; font-size: 1.25rem;">
+              <i class="bi bi-journal-bookmark-fill"></i>
+            </div>
+            <div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-primary text-white fw-bold px-2 py-1" id="ccDetailCodeBadge">CNTT-11</span>
+                <h5 class="modal-title fw-bold text-dark mb-0" id="ccDetailCourseTitle">Tên môn học</h5>
+              </div>
+              <small class="text-muted" id="ccDetailDeptText">Khoa Công Nghệ Thông Tin</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-person-workspace text-primary me-1"></i>Giảng viên phụ trách</div>
+                <div class="fw-bold text-dark" id="ccDetailTeacher">—</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-building text-primary me-1"></i>Khoa / Viện đào tạo</div>
+                <div class="fw-semibold text-dark small" id="ccDetailDept">—</div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-people-fill text-primary me-1"></i>Sĩ số lớp</div>
+                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1 fw-bold" id="ccDetailSizeBadge">0 SV</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="border rounded-4 p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <span class="fw-bold text-dark small"><i class="bi bi-list-check text-primary me-1"></i>Danh sách Sinh viên trong lớp</span>
+              <input type="text" id="ccDetailStudentSearch" class="form-control form-control-sm" placeholder="Tìm nhanh tên hoặc MSSV..." style="width: 230px;">
+            </div>
+            <div class="bg-white border rounded-3 table-responsive" style="max-height: 270px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th class="text-center" style="width: 55px;">STT</th>
+                    <th>MSSV</th>
+                    <th>Họ và tên</th>
+                    <th>Lớp hành chính</th>
+                  </tr>
+                </thead>
+                <tbody id="ccDetailStudentsBody">
+                  <!-- Populated dynamically by app.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
+          <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Đóng</button>
+          <button type="button" class="btn btn-primary-custom px-4 fw-bold shadow-sm" id="btnCcDetailEdit">
+            <i class="bi bi-pencil-square me-1"></i>Chỉnh sửa lớp
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: XEM CHI TIẾT BÀI VIẾT (TÌM ĐỒ THẤT LẠC / CHỢ SINH VIÊN) -->
   <div class="modal fade" id="postDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -1361,6 +1560,6 @@
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <!-- App JS -->
-  <script src="js/app.js?v=20261201j"></script>
+  <script src="js/app.js?v=20261201m"></script>
 </body>
 </html>
