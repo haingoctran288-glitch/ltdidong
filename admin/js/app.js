@@ -45,6 +45,11 @@ function initNavigation() {
         pageTitle.innerText = titleMap[targetId];
       }
 
+      // Khi chuyển sang hoặc rời mục Điểm danh & QR Code -> đảm bảo bộ đếm ở trạng thái chờ/tạm dừng
+      if (typeof window.syncQRSessionWithContext === 'function') {
+        window.syncQRSessionWithContext(currentQrSessionStatus);
+      }
+
       const sidebar = document.getElementById('sidebar');
       if (window.innerWidth < 992 && sidebar) {
         sidebar.classList.remove('show');
@@ -135,7 +140,8 @@ const QR_INTERVAL_SECONDS = 5;
 let qrCountdownInterval = null;
 let qrCodeInstance = null;
 let currentRemainingTime = QR_INTERVAL_SECONDS;
-let isQrSessionActive = true;
+let isQrSessionActive = false; // Mặc định tạm dừng/chờ kích hoạt, KHÔNG tự chạy ngầm
+let currentQrSessionStatus = 'ongoing'; // 'past' | 'ongoing' | 'future'
 
 function initQRCode() {
   const qrTarget = document.getElementById('qrcode-display');
@@ -145,12 +151,54 @@ function initQRCode() {
   const btnToggleSession = document.getElementById('btn-toggle-qr-session');
   const sessionStatusText = document.getElementById('qr-session-status-text');
   const pulseDot = document.getElementById('qr-pulse-dot');
+  const lockedOverlay = document.getElementById('qrLockedOverlay');
+  const lockedText = document.getElementById('qrLockedText');
+  const qrNotice = document.getElementById('qrSessionNotice');
 
   if (!qrTarget) return;
 
+  function renderQRImage() {
+    const timestamp = Date.now();
+    const token = 'ATTEND_' + Math.random().toString(36).substring(2, 9).toUpperCase() + '_' + timestamp;
+    const courseParam = encodeURIComponent(typeof currentAttCourse !== 'undefined' ? currentAttCourse : '');
+    const dateParam = encodeURIComponent(typeof currentAttendanceDateIso !== 'undefined' ? currentAttendanceDateIso : '');
+    const sessionParam = encodeURIComponent(typeof currentAttendanceSessionKey !== 'undefined' ? currentAttendanceSessionKey : '');
+
+    qrTarget.innerHTML = '';
+
+    if (typeof QRCode !== 'undefined') {
+      qrCodeInstance = new QRCode(qrTarget, {
+        text: `unistudent://checkin?course=${courseParam}&date=${dateParam}&session=${sessionParam}&code=${token}`,
+        width: 190,
+        height: 190,
+        colorDark: '#1e1b4b',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    }
+  }
+
   function renderTimerUI() {
+    if (currentQrSessionStatus === 'future') {
+      if (timerDisplay) timerDisplay.innerText = 'Đã khóa';
+      if (progressBar) {
+        progressBar.style.width = '0%';
+        progressBar.className = 'progress-bar bg-secondary';
+      }
+      return;
+    }
+
+    if (currentQrSessionStatus === 'past') {
+      if (timerDisplay) timerDisplay.innerText = 'Đã kết thúc';
+      if (progressBar) {
+        progressBar.style.width = '0%';
+        progressBar.className = 'progress-bar bg-secondary';
+      }
+      return;
+    }
+
     if (timerDisplay) {
-      timerDisplay.innerText = isQrSessionActive ? `${currentRemainingTime}s` : 'Đã dừng';
+      timerDisplay.innerText = isQrSessionActive ? `${currentRemainingTime}s` : 'Chờ bắt đầu';
     }
     if (progressBar) {
       const percent = isQrSessionActive ? (currentRemainingTime / QR_INTERVAL_SECONDS) * 100 : 0;
@@ -165,71 +213,116 @@ function initQRCode() {
     }
   }
 
-  function generateNewQR() {
-    const timestamp = Date.now();
-    const token = 'ATTEND_' + Math.random().toString(36).substring(2, 9).toUpperCase() + '_' + timestamp;
-    const courseParam = encodeURIComponent(typeof currentAttCourse !== 'undefined' ? currentAttCourse : '');
-    const dateParam = encodeURIComponent(typeof currentAttendanceDateIso !== 'undefined' ? currentAttendanceDateIso : '');
-
-    qrTarget.innerHTML = '';
-
-    if (typeof QRCode !== 'undefined') {
-      qrCodeInstance = new QRCode(qrTarget, {
-        text: `unistudent://checkin?course=${courseParam}&date=${dateParam}&code=${token}`,
-        width: 190,
-        height: 190,
-        colorDark: '#1e1b4b',
-        colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.H
-      });
-    }
-
-    isQrSessionActive = true;
-    currentRemainingTime = QR_INTERVAL_SECONDS;
-    updateSessionUIState();
-    renderTimerUI();
-    startCountdown();
-  }
-
-  window.regenerateAttendanceQR = generateNewQR;
-
   function updateSessionUIState() {
-    if (sessionStatusText) {
-      sessionStatusText.innerText = isQrSessionActive ? 'ĐANG PHÁT MÃ ĐIỂM DANH TRỰC TIẾP' : 'PHIÊN ĐIỂM DANH ĐÃ TẠM DỪNG';
+    const isLocked = currentQrSessionStatus === 'future' || currentQrSessionStatus === 'past';
+
+    if (lockedOverlay) {
+      if (currentQrSessionStatus === 'future') {
+        lockedOverlay.classList.remove('d-none');
+        if (lockedText) lockedText.innerText = 'Buổi học chưa diễn ra — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'past') {
+        lockedOverlay.classList.remove('d-none');
+        if (lockedText) lockedText.innerText = 'Buổi học đã diễn ra — Chỉ sửa điểm danh tay';
+      } else {
+        lockedOverlay.classList.add('d-none');
+      }
     }
-    if (pulseDot) {
-      pulseDot.style.backgroundColor = isQrSessionActive ? '#22c55e' : '#ef4444';
+
+    if (qrNotice) {
+      if (currentQrSessionStatus === 'future') {
+        qrNotice.classList.remove('d-none');
+        qrNotice.innerText = 'Buổi học chưa diễn ra — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'past') {
+        qrNotice.classList.remove('d-none');
+        qrNotice.innerText = 'Buổi học đã qua — Chỉ xem hoặc sửa điểm danh tay trên bảng';
+      } else {
+        qrNotice.classList.add('d-none');
+        qrNotice.innerText = '';
+      }
+    }
+
+    if (btnRefreshQR) {
+      btnRefreshQR.disabled = isLocked;
     }
     if (btnToggleSession) {
-      btnToggleSession.innerHTML = isQrSessionActive
-        ? '<i class="bi bi-stop-circle me-1"></i> Kết thúc phiên'
-        : '<i class="bi bi-play-circle me-1"></i> Bắt đầu lại';
+      btnToggleSession.disabled = isLocked;
+      if (isLocked) {
+        btnToggleSession.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Đã khóa';
+      } else {
+        btnToggleSession.innerHTML = isQrSessionActive
+          ? '<i class="bi bi-stop-circle me-1"></i> Kết thúc phiên'
+          : '<i class="bi bi-play-circle me-1"></i> Bắt đầu phiên';
+      }
+    }
+
+    if (sessionStatusText) {
+      if (currentQrSessionStatus === 'future') {
+        sessionStatusText.innerText = 'BUỔI CHƯA DIỄN RA • KHÓA QR';
+      } else if (currentQrSessionStatus === 'past') {
+        sessionStatusText.innerText = 'BUỔI ĐÃ DIỄN RA • ĐÓNG QR';
+      } else if (isQrSessionActive) {
+        sessionStatusText.innerText = 'ĐANG PHÁT MÃ ĐIỂM DANH TRỰC TIẾP';
+      } else {
+        sessionStatusText.innerText = 'CHỜ KÍCH HOẠT PHIÊN ĐIỂM DANH';
+      }
+    }
+
+    if (pulseDot) {
+      if (isLocked) {
+        pulseDot.style.backgroundColor = '#94a3b8';
+      } else if (isQrSessionActive) {
+        pulseDot.style.backgroundColor = '#22c55e';
+      } else {
+        pulseDot.style.backgroundColor = '#f59e0b';
+      }
     }
   }
 
   function startCountdown() {
     clearInterval(qrCountdownInterval);
     qrCountdownInterval = setInterval(() => {
-      if (!isQrSessionActive) return;
+      if (!isQrSessionActive || currentQrSessionStatus !== 'ongoing') {
+        clearInterval(qrCountdownInterval);
+        return;
+      }
 
       currentRemainingTime--;
       if (currentRemainingTime <= 0) {
-        generateNewQR();
+        renderQRImage();
+        currentRemainingTime = QR_INTERVAL_SECONDS;
+        renderTimerUI();
         return;
       }
       renderTimerUI();
     }, 1000);
   }
 
+  function stopAndResetSession(status = 'ongoing') {
+    currentQrSessionStatus = status || 'ongoing';
+    isQrSessionActive = false;
+    clearInterval(qrCountdownInterval);
+    currentRemainingTime = QR_INTERVAL_SECONDS;
+    renderQRImage();
+    updateSessionUIState();
+    renderTimerUI();
+  }
+
+  window.syncQRSessionWithContext = stopAndResetSession;
+
   if (btnRefreshQR) {
     btnRefreshQR.addEventListener('click', () => {
-      generateNewQR();
-      showToast('Đã đổi mã QR mới và đặt lại bộ đếm 5s!');
+      if (currentQrSessionStatus !== 'ongoing') return;
+      renderQRImage();
+      currentRemainingTime = QR_INTERVAL_SECONDS;
+      renderTimerUI();
+      showToast('Đã đổi mã QR mới!');
     });
   }
 
   if (btnToggleSession) {
     btnToggleSession.addEventListener('click', () => {
+      if (currentQrSessionStatus !== 'ongoing') return;
+
       if (isQrSessionActive) {
         isQrSessionActive = false;
         clearInterval(qrCountdownInterval);
@@ -237,13 +330,19 @@ function initQRCode() {
         renderTimerUI();
         showToast('Đã kết thúc phiên điểm danh!');
       } else {
-        generateNewQR();
-        showToast('Đã mở lại phiên điểm danh trực tiếp!');
+        isQrSessionActive = true;
+        currentRemainingTime = QR_INTERVAL_SECONDS;
+        renderQRImage();
+        updateSessionUIState();
+        renderTimerUI();
+        startCountdown();
+        showToast('Đã bắt đầu phiên điểm danh trực tiếp (5s)!')
       }
     });
   }
 
-  generateNewQR();
+  // Khởi tạo ở trạng thái chờ, KHÔNG tự chạy bộ đếm khi mới mở trang
+  stopAndResetSession('ongoing');
 }
 
 // Mốc ngày hiện tại giả lập: 25/11/2026
@@ -261,31 +360,41 @@ function formatShortDayMonth(isoDate) {
   return `${parts[2]}/${parts[1]}`;
 }
 
-// Sinh động danh sách các buổi học hợp lệ từ dữ liệu Lịch học & Lịch thi (schedulesData)
+function compactPeriodsLabel(periodsStr) {
+  return (periodsStr || '').replace(/\s+/g, '');
+}
+
+function getStartPeriodNum(periodsStr) {
+  const m = (periodsStr || '').match(/\d+/);
+  return m ? parseInt(m[0], 10) : 1;
+}
+
+// Sinh động danh sách các phiên điểm danh (tách riêng từng ca/buổi theo tiết) từ Lịch học & Lịch thi
 function getValidAttendanceSessions(courseName) {
   if (typeof schedulesData === 'undefined') return [];
 
-  const canceledSet = new Set();
-  const sessionMap = new Map();
-
-  // 1. Thu thập các ngày bị hủy (cả đơn lẻ lẫn từng ngày hủy của lịch định kỳ)
+  // Thu thập các buổi hủy đơn lẻ (trùng ngày + tiết)
+  const canceledSingleKeys = new Set();
   schedulesData.forEach(s => {
     if (s.course !== courseName) return;
     if (s.type === 'canceled' && s.dateStr) {
-      canceledSet.add(s.dateStr);
-    }
-    if (Array.isArray(s.canceledDates)) {
-      s.canceledDates.forEach(d => canceledSet.add(d));
+      canceledSingleKeys.add(`${s.dateStr}__${compactPeriodsLabel(s.periods)}`);
     }
   });
 
-  // 2. Sinh các buổi từ Lịch học định kỳ và Lịch học bù
+  const sessionMap = new Map();
+
   schedulesData.forEach(s => {
     if (s.course !== courseName) return;
 
+    const periodsText = s.periods || '1 - 5';
+    const periodsCompact = compactPeriodsLabel(periodsText);
+
     if (s.type === 'regular_class') {
+      const itemCanceledDates = new Set(Array.isArray(s.canceledDates) ? s.canceledDates : []);
+
       let startD = new Date(2026, 10, 16);
-      let endD = new Date(2026, 11, 20); // Hiển thị tối đa đến giữa tháng 12 để gọn bảng
+      let endD = new Date(2026, 11, 20);
       if (s.dateRange) {
         const delim = s.dateRange.includes('đến') ? 'đến' : ' - ';
         const parts = s.dateRange.split(delim).map(p => p.trim());
@@ -303,11 +412,20 @@ function getValidAttendanceSessions(courseName) {
       let cursor = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate());
       while (cursor <= endD) {
         const iso = toISODate(cursor);
-        if (getDayKeyFromDate(cursor) === s.dayKey && !canceledSet.has(iso)) {
-          if (!sessionMap.has(iso)) {
-            sessionMap.set(iso, {
+        const singleKey = `${iso}__${periodsCompact}`;
+        if (getDayKeyFromDate(cursor) === s.dayKey && !itemCanceledDates.has(iso) && !canceledSingleKeys.has(singleKey)) {
+          if (!sessionMap.has(singleKey)) {
+            sessionMap.set(singleKey, {
+              sessionKey: singleKey,
               iso,
               label: formatShortDayMonth(iso),
+              periods: periodsText,
+              periodsCompact,
+              timeRange: s.timeRange || '',
+              room: s.room || '',
+              teacher: s.teacher || '',
+              classSection: s.classSection || '',
+              scheduleId: s.id,
               isMakeup: false,
               status: getSessionTimeStatus(iso)
             });
@@ -315,17 +433,32 @@ function getValidAttendanceSessions(courseName) {
         }
         cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
       }
-    } else if (s.type === 'makeup_class' && s.dateStr && !canceledSet.has(s.dateStr)) {
-      sessionMap.set(s.dateStr, {
-        iso: s.dateStr,
-        label: formatShortDayMonth(s.dateStr),
-        isMakeup: true,
-        status: getSessionTimeStatus(s.dateStr)
-      });
+    } else if (s.type === 'makeup_class' && s.dateStr) {
+      const singleKey = `${s.dateStr}__${periodsCompact}`;
+      if (!canceledSingleKeys.has(singleKey)) {
+        sessionMap.set(singleKey, {
+          sessionKey: singleKey,
+          iso: s.dateStr,
+          label: formatShortDayMonth(s.dateStr),
+          periods: periodsText,
+          periodsCompact,
+          timeRange: s.timeRange || '',
+          room: s.room || '',
+          teacher: s.teacher || '',
+          classSection: s.classSection || '',
+          scheduleId: s.id,
+          isMakeup: true,
+          status: getSessionTimeStatus(s.dateStr)
+        });
+      }
     }
   });
 
-  return Array.from(sessionMap.values()).sort((a, b) => a.iso.localeCompare(b.iso));
+  return Array.from(sessionMap.values()).sort((a, b) => {
+    const dateCmp = a.iso.localeCompare(b.iso);
+    if (dateCmp !== 0) return dateCmp;
+    return getStartPeriodNum(a.periods) - getStartPeriodNum(b.periods);
+  });
 }
 
 // Mock Data: Danh sách 100 sinh viên cố định
@@ -358,37 +491,47 @@ function generateMockAttendanceStudents(count = 100) {
 
 const attendanceStudents = generateMockAttendanceStudents(100);
 
-function getStudentAttendanceStatus(student, isoDate) {
-  if (Object.prototype.hasOwnProperty.call(student.records, isoDate)) {
-    return student.records[isoDate];
+function getStudentAttendanceStatus(student, sessionKey) {
+  if (Object.prototype.hasOwnProperty.call(student.records, sessionKey)) {
+    return student.records[sessionKey];
   }
-  // Tạo trạng thái mặc định ổn định cho các buổi đã/đang diễn ra (~15% vắng)
-  const dayNum = parseInt(isoDate.split('-')[2] || '1', 10);
-  const seed = (student.stt * 13 + dayNum * 7) % 19;
-  const val = seed !== 0 && seed !== 11 && !(student.stt % 9 === 0 && dayNum % 2 === 1);
-  student.records[isoDate] = val;
+  // Tạo trạng thái mặc định ổn định, độc lập theo từng ca/tiết (~15% vắng)
+  const isoPart = sessionKey.split('__')[0] || '';
+  const periodNum = getStartPeriodNum(sessionKey.split('__')[1] || '1');
+  const dayNum = parseInt(isoPart.split('-')[2] || '1', 10);
+  const seed = (student.stt * 13 + dayNum * 7 + periodNum * 5) % 19;
+  const val = seed !== 0 && seed !== 11 && !(student.stt % 9 === 0 && (dayNum + periodNum) % 2 === 1);
+  student.records[sessionKey] = val;
   return val;
 }
 
 let currentAttCourse = 'Thực hành lập trình di động';
 let currentAttendanceMode = 'daily'; // 'daily' | 'summary'
 let currentAttendanceDateIso = SIMULATED_TODAY_ISO;
+let currentAttendanceSessionKey = '';
 let currentAttSearch = '';
 let currentAttClass = 'all';
 let currentAttPageSize = 20; // 20 | 50 | 'all'
 let currentAttPage = 1;
 let isAttExpanded = false;
 
-function updateQRCardContext(shouldRegenerate = false) {
+function updateQRCardContext(shouldRegenerate = false, activeSession = null) {
   const titleEl = document.getElementById('qr-course-title');
   const metaEl = document.getElementById('qr-course-meta');
   const dateBadgeEl = document.getElementById('qr-course-date-badge');
 
+  let sessionObj = activeSession;
+  if (!sessionObj) {
+    const sessions = getValidAttendanceSessions(currentAttCourse);
+    sessionObj = sessions.find(s => s.sessionKey === currentAttendanceSessionKey)
+      || sessions.find(s => s.iso === currentAttendanceDateIso)
+      || sessions[0]
+      || null;
+  }
+
   let matchedSchedule = null;
-  if (typeof schedulesData !== 'undefined') {
+  if (!sessionObj && typeof schedulesData !== 'undefined') {
     matchedSchedule = schedulesData.find(s =>
-      s.course === currentAttCourse && s.dateStr === currentAttendanceDateIso && s.type !== 'canceled'
-    ) || schedulesData.find(s =>
       s.course === currentAttCourse && (s.type === 'regular_class' || s.type === 'makeup_class')
     );
   }
@@ -397,31 +540,42 @@ function updateQRCardContext(shouldRegenerate = false) {
     titleEl.innerText = currentAttCourse || 'Điểm danh lớp học';
   }
   if (metaEl) {
-    if (matchedSchedule) {
-      const classText = matchedSchedule.classSection ? ` • Lớp ${matchedSchedule.classSection}` : '';
-      metaEl.innerText = `Phòng ${matchedSchedule.room}${classText} • GV: ${matchedSchedule.teacher}`;
+    const room = sessionObj ? sessionObj.room : (matchedSchedule ? matchedSchedule.room : '');
+    const classSec = sessionObj ? sessionObj.classSection : (matchedSchedule ? matchedSchedule.classSection : '');
+    const teacher = sessionObj ? sessionObj.teacher : (matchedSchedule ? matchedSchedule.teacher : '');
+    if (room || teacher) {
+      const classText = classSec ? ` • Lớp ${classSec}` : '';
+      metaEl.innerText = `Phòng ${room}${classText} • GV: ${teacher}`;
     } else {
       metaEl.innerText = 'Chưa có thông tin phòng / giảng viên';
     }
   }
   if (dateBadgeEl) {
-    const formattedDate = currentAttendanceDateIso
-      ? formatVNStandardDate(currentAttendanceDateIso).replace(/-/g, '/')
-      : '25/11/2026';
-    dateBadgeEl.innerHTML = `<i class="bi bi-calendar-event me-1"></i>Ngày ${formattedDate}`;
+    const isoVal = sessionObj ? sessionObj.iso : currentAttendanceDateIso;
+    const formattedDate = isoVal ? formatVNStandardDate(isoVal).replace(/-/g, '/') : '25/11/2026';
+    const shiftText = sessionObj
+      ? ` • Tiết ${sessionObj.periods}${sessionObj.timeRange ? ` (${sessionObj.timeRange})` : ''}`
+      : '';
+    dateBadgeEl.innerHTML = `<i class="bi bi-calendar-event me-1"></i>Ngày ${formattedDate}${shiftText}`;
   }
 
-  if (shouldRegenerate && typeof window.regenerateAttendanceQR === 'function') {
-    window.regenerateAttendanceQR();
+  const targetStatus = sessionObj ? sessionObj.status : 'future';
+  if (typeof window.syncQRSessionWithContext === 'function') {
+    if (shouldRegenerate || currentQrSessionStatus !== targetStatus) {
+      window.syncQRSessionWithContext(targetStatus);
+    }
   }
 }
 
-window.openAttendanceForCourse = function(courseName, dateIso = '') {
+window.openAttendanceForCourse = function(courseName, dateIso = '', periods = '') {
   if (courseName) {
     currentAttCourse = courseName;
   }
   if (dateIso) {
     currentAttendanceDateIso = dateIso;
+    currentAttendanceSessionKey = periods ? `${dateIso}__${compactPeriodsLabel(periods)}` : '';
+  } else {
+    currentAttendanceSessionKey = '';
   }
   const attNav = document.querySelector('.nav-link-custom[data-target="section-attendance"]');
   if (attNav) attNav.click();
@@ -449,7 +603,13 @@ function refreshAttendanceCourseOptions() {
 
 function initAttendanceManager() {
   const modeBtns = document.querySelectorAll('#attendanceModeNav .nav-btn');
-  const dailyToolbar = document.getElementById('attendanceDailyToolbar');
+  const sessionSelectWrap = document.getElementById('attSessionSelectWrap');
+  const sessionStatusBar = document.getElementById('attSessionStatusBar');
+  const sessionSelect = document.getElementById('attSessionSelect');
+  const sessionStatusBadge = document.getElementById('attSessionStatusBadge');
+  const btnPrevSession = document.getElementById('btnPrevAttSession');
+  const btnNextSession = document.getElementById('btnNextAttSession');
+  const btnTodaySession = document.getElementById('btnTodayAttSession');
   const courseSelect = document.getElementById('attCourseSelect');
   const searchInput = document.getElementById('attSearchInput');
   const classFilter = document.getElementById('attClassFilter');
@@ -465,9 +625,59 @@ function initAttendanceManager() {
   if (courseSelect) {
     courseSelect.addEventListener('change', () => {
       currentAttCourse = courseSelect.value;
+      currentAttendanceSessionKey = '';
+      currentAttendanceDateIso = SIMULATED_TODAY_ISO;
       currentAttPage = 1;
       renderAttendanceTable();
       updateQRCardContext(true);
+    });
+  }
+
+  // Chọn Buổi điểm danh từ 1 dropdown duy nhất
+  if (sessionSelect) {
+    sessionSelect.addEventListener('change', () => {
+      currentAttendanceSessionKey = sessionSelect.value;
+      renderAttendanceTable();
+      updateQRCardContext(true);
+    });
+  }
+
+  if (btnPrevSession) {
+    btnPrevSession.addEventListener('click', () => {
+      const sessions = getValidAttendanceSessions(currentAttCourse);
+      const curIdx = sessions.findIndex(s => s.sessionKey === currentAttendanceSessionKey);
+      if (curIdx > 0) {
+        currentAttendanceSessionKey = sessions[curIdx - 1].sessionKey;
+        renderAttendanceTable();
+        updateQRCardContext(true);
+      }
+    });
+  }
+
+  if (btnNextSession) {
+    btnNextSession.addEventListener('click', () => {
+      const sessions = getValidAttendanceSessions(currentAttCourse);
+      const curIdx = sessions.findIndex(s => s.sessionKey === currentAttendanceSessionKey);
+      if (curIdx !== -1 && curIdx < sessions.length - 1) {
+        currentAttendanceSessionKey = sessions[curIdx + 1].sessionKey;
+        renderAttendanceTable();
+        updateQRCardContext(true);
+      }
+    });
+  }
+
+  if (btnTodaySession) {
+    btnTodaySession.addEventListener('click', () => {
+      const sessions = getValidAttendanceSessions(currentAttCourse);
+      const todaySess = sessions.find(s => s.status === 'ongoing')
+        || sessions.filter(s => s.status === 'past').pop()
+        || sessions[0];
+      if (todaySess) {
+        currentAttendanceSessionKey = todaySess.sessionKey;
+        currentAttendanceDateIso = todaySess.iso;
+        renderAttendanceTable();
+        updateQRCardContext(true);
+      }
     });
   }
 
@@ -530,12 +740,11 @@ function initAttendanceManager() {
       btn.classList.add('active');
       currentAttendanceMode = btn.getAttribute('data-att-mode');
 
-      if (dailyToolbar) {
-        if (currentAttendanceMode === 'daily') {
-          dailyToolbar.classList.remove('d-none');
-        } else {
-          dailyToolbar.classList.add('d-none');
-        }
+      if (sessionSelectWrap) {
+        sessionSelectWrap.classList.toggle('d-none', currentAttendanceMode !== 'daily');
+      }
+      if (sessionStatusBar) {
+        sessionStatusBar.classList.toggle('d-none', currentAttendanceMode !== 'daily');
       }
       renderAttendanceTable();
     });
@@ -548,64 +757,101 @@ function renderAttendanceTable(highlightMssv = null) {
   const thead = document.getElementById('attendanceTableHead');
   const tbody = document.getElementById('attendanceTableBody');
   const statsBadge = document.getElementById('attendanceDailyStatsBadge');
-  const datePillsContainer = document.getElementById('attendanceDatePills');
+  const sessionSelect = document.getElementById('attSessionSelect');
+  const sessionStatusBadge = document.getElementById('attSessionStatusBadge');
+  const btnPrevSession = document.getElementById('btnPrevAttSession');
+  const btnNextSession = document.getElementById('btnNextAttSession');
+  const btnTodaySession = document.getElementById('btnTodayAttSession');
   const sessionStateNote = document.getElementById('attSessionStateNote');
   const paginationInfo = document.getElementById('attPaginationInfo');
   const paginationControls = document.getElementById('attPaginationControls');
   if (!thead || !tbody) return;
 
-  // 1. Lấy danh sách các buổi học hợp lệ (đồng bộ từ Lịch học & Lịch thi)
+  // 1. Lấy danh sách tất cả phiên học hợp lệ (tách riêng từng ca theo tiết)
   const sessions = getValidAttendanceSessions(currentAttCourse);
   const completedOrOngoingSessions = sessions.filter(sess => sess.status === 'past' || sess.status === 'ongoing');
 
-  // Đảm bảo ngày đang chọn nằm trong danh sách hợp lệ
-  if (!sessions.some(sess => sess.iso === currentAttendanceDateIso)) {
-    const fallback = completedOrOngoingSessions[completedOrOngoingSessions.length - 1] || sessions[0];
-    currentAttendanceDateIso = fallback ? fallback.iso : '';
+  // Đếm số ca mỗi ngày để gắn nhãn gọn trên bảng tổng hợp
+  const dateSessionCounts = new Map();
+  sessions.forEach(sess => {
+    dateSessionCounts.set(sess.iso, (dateSessionCounts.get(sess.iso) || 0) + 1);
+  });
+
+  // Đảm bảo phiên/ngày đang chọn hợp lệ (mặc định ưu tiên buổi Hôm nay)
+  let activeSession = sessions.find(sess => sess.sessionKey === currentAttendanceSessionKey) || null;
+  if (!activeSession) {
+    activeSession = sessions.find(sess => sess.iso === currentAttendanceDateIso)
+      || sessions.find(sess => sess.status === 'ongoing')
+      || completedOrOngoingSessions[completedOrOngoingSessions.length - 1]
+      || sessions[0]
+      || null;
+  }
+  if (activeSession) {
+    currentAttendanceDateIso = activeSession.iso;
+    currentAttendanceSessionKey = activeSession.sessionKey;
+  } else {
+    currentAttendanceSessionKey = '';
   }
 
-  const activeSession = sessions.find(sess => sess.iso === currentAttendanceDateIso) || null;
-
-  // Render Date Pills cho chế độ "Theo từng ngày"
-  if (datePillsContainer) {
+  // Render Dropdown "Buổi điểm danh" (Ngắn gọn, không lặp chữ trạng thái dài)
+  if (sessionSelect) {
     if (sessions.length === 0) {
-      datePillsContainer.innerHTML = '<span class="small text-muted fst-italic">Chưa có buổi học hợp lệ nào.</span>';
+      sessionSelect.innerHTML = '<option value="" disabled selected>Chưa có buổi học hợp lệ</option>';
+      sessionSelect.disabled = true;
     } else {
-      datePillsContainer.innerHTML = sessions.map(sess => {
-        const isActive = sess.iso === currentAttendanceDateIso;
-        const isFuture = sess.status === 'future';
-        let tag = '';
-        if (sess.isMakeup) tag = ' (Bù)';
-        else if (sess.status === 'ongoing') tag = ' (Hôm nay)';
-        else if (isFuture) tag = ' (Chưa tới)';
-
-        return `
-          <button type="button" class="att-date-pill ${isFuture ? 'future' : ''} ${isActive ? 'active' : ''}" data-att-iso="${sess.iso}">
-            ${sess.label}${tag}
-          </button>
-        `;
+      sessionSelect.disabled = false;
+      sessionSelect.innerHTML = sessions.map(sess => {
+        const makeupTag = sess.isMakeup ? ' [Bù]' : '';
+        const periodPretty = sess.periods.replace(/\s*-\s*/, '–');
+        const timeText = sess.timeRange ? ` (${sess.timeRange.replace(/\s*-\s*/, '–')})` : '';
+        return `<option value="${sess.sessionKey}" ${sess.sessionKey === currentAttendanceSessionKey ? 'selected' : ''}>${sess.label} · Tiết ${periodPretty}${timeText}${makeupTag}</option>`;
       }).join('');
-
-      datePillsContainer.querySelectorAll('.att-date-pill').forEach(pill => {
-        pill.addEventListener('click', () => {
-          currentAttendanceDateIso = pill.getAttribute('data-att-iso');
-          renderAttendanceTable();
-          updateQRCardContext(true);
-        });
-      });
+      sessionSelect.value = currentAttendanceSessionKey;
     }
   }
 
-  // Ghi chú trạng thái buổi đang chọn ở chế độ Theo từng ngày
+  // Pill trạng thái của buổi đang chọn đặt cạnh dropdown
+  if (sessionStatusBadge) {
+    if (!activeSession) {
+      sessionStatusBadge.classList.add('d-none');
+    } else {
+      sessionStatusBadge.classList.remove('d-none');
+      if (activeSession.status === 'ongoing') {
+        sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-success-subtle text-success border border-success-subtle';
+        sessionStatusBadge.innerText = 'Hôm nay';
+      } else if (activeSession.status === 'past') {
+        sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-secondary-subtle text-secondary border border-secondary-subtle';
+        sessionStatusBadge.innerText = 'Đã diễn ra';
+      } else {
+        sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+        sessionStatusBadge.innerText = 'Chưa diễn ra';
+      }
+    }
+  }
+
+  // Cập nhật nút điều hướng nhanh (< | > | Hôm nay)
+  const activeIdx = sessions.findIndex(s => s.sessionKey === currentAttendanceSessionKey);
+  if (btnPrevSession) btnPrevSession.disabled = activeIdx <= 0;
+  if (btnNextSession) btnNextSession.disabled = activeIdx === -1 || activeIdx >= sessions.length - 1;
+  if (btnTodaySession) {
+    const hasToday = sessions.some(s => s.status === 'ongoing');
+    btnTodaySession.disabled = sessions.length === 0;
+    btnTodaySession.innerText = hasToday ? 'Hôm nay' : 'Gần nhất';
+  }
+
+  // Ghi chú 1 dòng trạng thái buổi học ngắn gọn
   if (sessionStateNote) {
     if (!activeSession) {
-      sessionStateNote.innerHTML = '';
-    } else if (activeSession.status === 'future') {
-      sessionStateNote.innerHTML = '<span class="text-warning-emphasis"><i class="bi bi-lock-fill me-1"></i>Buổi học chưa diễn ra — Khóa điểm danh</span>';
-    } else if (activeSession.status === 'ongoing') {
-      sessionStateNote.innerHTML = '<span class="text-success"><i class="bi bi-broadcast me-1"></i>Đang diễn ra hôm nay — Bấm ô để sửa tay</span>';
+      sessionStateNote.innerHTML = '<span class="text-muted">Chưa có buổi học nào được xếp.</span>';
     } else {
-      sessionStateNote.innerHTML = '<span class="text-secondary"><i class="bi bi-clock-history me-1"></i>Buổi đã diễn ra — Bấm ô để sửa tay</span>';
+      const periodPretty = activeSession.periods.replace(/\s*-\s*/, '–');
+      if (activeSession.status === 'future') {
+        sessionStateNote.innerHTML = '<span class="text-warning-emphasis"><i class="bi bi-lock-fill me-1"></i>Buổi học chưa diễn ra — Khóa điểm danh</span>';
+      } else if (activeSession.status === 'ongoing') {
+        sessionStateNote.innerHTML = `<span class="text-success"><i class="bi bi-circle-fill me-1" style="font-size: 0.55rem; vertical-align: middle;"></i>Đang diễn ra hôm nay (Tiết ${periodPretty}) — Bấm vào ô trên bảng để sửa tay</span>`;
+      } else {
+        sessionStateNote.innerHTML = `<span class="text-secondary"><i class="bi bi-clock-history me-1"></i>Buổi đã diễn ra (Tiết ${periodPretty}) — Bấm vào ô trên bảng để sửa tay</span>`;
+      }
     }
   }
 
@@ -622,9 +868,11 @@ function renderAttendanceTable(highlightMssv = null) {
       <th>Ngày sinh</th>
       <th>Lớp</th>
       ${sessionsToShow.map(sess => {
+        const hasMultipleInDay = (dateSessionCounts.get(sess.iso) || 1) > 1;
+        const periodTag = (hasMultipleInDay || currentAttendanceMode === 'daily') ? ` (T${sess.periodsCompact})` : '';
         const badge = sess.isMakeup ? ' <span class="badge bg-info-subtle text-info" style="font-size:10px;">Bù</span>' : '';
         const futureTag = sess.status === 'future' ? '<div class="text-muted fw-normal" style="font-size:10px;">Chưa tới</div>' : '';
-        return `<th class="text-center">${sess.label}${badge}${futureTag}</th>`;
+        return `<th class="text-center">${sess.label}${periodTag}${badge}${futureTag}</th>`;
       }).join('')}
       <th class="text-center text-nowrap">Số buổi học / Số buổi vắng</th>
     </tr>
@@ -643,18 +891,18 @@ function renderAttendanceTable(highlightMssv = null) {
 
   const totalFiltered = filteredStudents.length;
 
-  // Thống kê sĩ số buổi đang chọn (nếu buổi tương lai thì chưa điểm danh)
+  // Thống kê sĩ số ca đang chọn
   if (statsBadge) {
     if (!activeSession) {
       statsBadge.innerText = 'Chưa có buổi học';
     } else if (activeSession.status === 'future') {
-      statsBadge.innerText = `Ngày ${activeSession.label} • Chưa diễn ra (${totalFiltered} SV)`;
+      statsBadge.innerText = `${activeSession.label} · Tiết ${activeSession.periods} • Chưa diễn ra (${totalFiltered} SV)`;
     } else {
       let dailyPresentCount = 0;
       filteredStudents.forEach(s => {
-        if (getStudentAttendanceStatus(s, activeSession.iso)) dailyPresentCount++;
+        if (getStudentAttendanceStatus(s, activeSession.sessionKey)) dailyPresentCount++;
       });
-      statsBadge.innerText = `Ngày ${activeSession.label} • Có mặt: ${dailyPresentCount} / ${totalFiltered}`;
+      statsBadge.innerText = `${activeSession.label} · Tiết ${activeSession.periods} • Có mặt: ${dailyPresentCount} / ${totalFiltered}`;
     }
   }
 
@@ -680,25 +928,25 @@ function renderAttendanceTable(highlightMssv = null) {
     `;
   } else {
     tbody.innerHTML = pagedStudents.map(s => {
-      // Chỉ tính tổng trên các buổi Đã diễn ra & Đang diễn ra (KHÔNG tính buổi hủy & tương lai)
+      // Cộng dồn chính xác theo từng buổi/ca Đã diễn ra & Đang diễn ra
       let presentCount = 0;
       let absentCount = 0;
       completedOrOngoingSessions.forEach(sess => {
-        if (getStudentAttendanceStatus(s, sess.iso)) presentCount++;
+        if (getStudentAttendanceStatus(s, sess.sessionKey)) presentCount++;
         else absentCount++;
       });
 
       const dayCellsHTML = sessionsToShow.map(sess => {
         if (sess.status === 'future') {
           return `
-            <td class="att-cell att-cell-future" title="Buổi học ngày ${sess.label} chưa diễn ra (tương lai)">
+            <td class="att-cell att-cell-future" title="Ca học ngày ${sess.label} (Tiết ${sess.periods}) chưa diễn ra">
               <span class="att-future-mark">—</span>
             </td>
           `;
         }
-        const isPresent = Boolean(getStudentAttendanceStatus(s, sess.iso));
+        const isPresent = Boolean(getStudentAttendanceStatus(s, sess.sessionKey));
         return `
-          <td class="att-cell" data-mssv="${s.mssv}" data-iso="${sess.iso}" title="Bấm để đổi trạng thái Có mặt / Vắng (${s.name} - ${sess.label})">
+          <td class="att-cell" data-mssv="${s.mssv}" data-session-key="${sess.sessionKey}" title="Bấm để đổi trạng thái Có mặt / Vắng (${s.name} - ${sess.label} · Tiết ${sess.periods})">
             ${isPresent ? '' : '<span class="att-absent-mark">X</span>'}
           </td>
         `;
@@ -771,19 +1019,19 @@ function renderAttendanceTable(highlightMssv = null) {
     }
   }
 
-  // Đồng bộ thẻ QR bên trái với môn & ngày đang chọn
-  updateQRCardContext(false);
+  // Đồng bộ thẻ QR bên trái với môn & ca/ngày đang chọn
+  updateQRCardContext(false, activeSession);
 
   // 7. Click-to-toggle Attendance Status ONLY on past / ongoing cells
-  tbody.querySelectorAll('.att-cell[data-iso]').forEach(cell => {
+  tbody.querySelectorAll('.att-cell[data-session-key]').forEach(cell => {
     cell.addEventListener('click', () => {
       const mssv = cell.getAttribute('data-mssv');
-      const isoDate = cell.getAttribute('data-iso');
+      const sessionKey = cell.getAttribute('data-session-key');
       const student = attendanceStudents.find(st => st.mssv === mssv);
-      if (!student || !isoDate) return;
+      if (!student || !sessionKey) return;
 
-      const curVal = getStudentAttendanceStatus(student, isoDate);
-      student.records[isoDate] = !curVal;
+      const curVal = getStudentAttendanceStatus(student, sessionKey);
+      student.records[sessionKey] = !curVal;
       renderAttendanceTable(mssv);
     });
   });
@@ -816,30 +1064,6 @@ let usersData = [
     dept: 'Khoa Công Nghệ Thông Tin',
     status: 'active',
     avatarBg: 'bg-success text-white'
-  },
-  {
-    id: 'USR_003',
-    code: '21050512',
-    name: 'Lê Minh Khôi',
-    phone: '0934 555 888',
-    email: 'khoi.lm2105@student.edu.vn',
-    role: 'STUDENT',
-    studentClass: 'CCQ2311E',
-    dept: 'Khoa Công Nghệ Thông Tin',
-    status: 'pending',
-    avatarBg: 'bg-info text-white'
-  },
-  {
-    id: 'USR_004',
-    code: '21050608',
-    name: 'Phạm Thảo Vy',
-    phone: '0971 222 444',
-    email: 'vy.pt2105@student.edu.vn',
-    role: 'STUDENT',
-    studentClass: 'D21-KT02',
-    dept: 'Khoa Kinh Tế & Quản Trị',
-    status: 'pending',
-    avatarBg: 'bg-primary text-white'
   },
   {
     id: 'USR_005',
@@ -876,10 +1100,145 @@ let usersData = [
     dept: 'Khoa Kinh Tế & Quản Trị',
     status: 'locked',
     avatarBg: 'bg-secondary text-white'
+  },
+  {
+    id: 'USR_008',
+    code: '21050311',
+    name: 'Vũ Thị Hương Giang',
+    phone: '0918 223 344',
+    email: 'giang.vth2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D20-CNTT01',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-info text-white'
+  },
+  {
+    id: 'USR_009',
+    code: '21050445',
+    name: 'Bùi Tấn Phát',
+    phone: '0936 778 899',
+    email: 'phat.bt2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'CCQ2311E',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-primary text-white'
+  },
+  {
+    id: 'USR_010',
+    code: '21050719',
+    name: 'Nguyễn Ngọc Linh',
+    phone: '0945 123 789',
+    email: 'linh.nn2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D21-NN01',
+    dept: 'Khoa Ngoại Ngữ',
+    status: 'active',
+    avatarBg: 'bg-success text-white'
+  },
+  {
+    id: 'USR_011',
+    code: 'GV00205',
+    name: 'TS. Lê Thị Thu Hà',
+    phone: '0909 345 112',
+    email: 'ha.ltt@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Ngoại Ngữ',
+    status: 'active',
+    avatarBg: 'bg-warning text-dark'
+  },
+  {
+    id: 'USR_012',
+    code: 'TK00019',
+    name: 'TS. Phạm Hoàng Long',
+    phone: '0902 888 777',
+    email: 'truongkhoa.kt@school.edu.vn',
+    role: 'DEAN',
+    studentClass: '',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'active',
+    avatarBg: 'bg-dark text-white'
+  },
+  {
+    id: 'USR_013',
+    code: '21050882',
+    name: 'Trịnh Công Sơn',
+    phone: '0966 445 221',
+    email: 'son.tc2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D20-KT03',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'locked',
+    avatarBg: 'bg-secondary text-white'
+  },
+  {
+    id: 'USR_014',
+    code: '21050934',
+    name: 'Đặng Thị Thanh Trúc',
+    phone: '0978 654 321',
+    email: 'truc.dtt2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D21-CNTT03',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-info text-white'
+  },
+  {
+    id: 'USR_003',
+    code: '21050512',
+    name: 'Lê Minh Khôi',
+    phone: '0934 555 888',
+    email: 'khoi.lm2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'CCQ2311E',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'pending',
+    avatarBg: 'bg-info text-white'
+  },
+  {
+    id: 'USR_004',
+    code: '21050608',
+    name: 'Phạm Thảo Vy',
+    phone: '0971 222 444',
+    email: 'vy.pt2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D21-KT02',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'pending',
+    avatarBg: 'bg-primary text-white'
+  },
+  {
+    id: 'USR_015',
+    code: '21051120',
+    name: 'Đỗ Gia Bảo',
+    phone: '0932 901 234',
+    email: 'bao.dg2105@student.edu.vn',
+    role: 'STUDENT',
+    studentClass: 'D21-CNTT02',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'pending',
+    avatarBg: 'bg-success text-white'
+  },
+  {
+    id: 'USR_016',
+    code: 'GV00291',
+    name: 'ThS. Trần Quốc Hùng',
+    phone: '0904 567 890',
+    email: 'hung.tq@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Kinh Tế & Quản Trị',
+    status: 'pending',
+    avatarBg: 'bg-warning text-dark'
   }
 ];
 
 let currentDetailUserId = null;
+let currentUserTab = 'main';
+let currentUserPageSize = 5;
+let currentUserPage = 1;
 
 function getUserInitials(name) {
   if (!name) return 'U';
@@ -906,56 +1265,146 @@ function getUserStatusBadge(status) {
   return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>';
 }
 
+function renderUserPagination(totalPages) {
+  const paginationEl = document.getElementById('userPaginationControls');
+  if (!paginationEl) return;
+
+  if (totalPages <= 1) {
+    paginationEl.innerHTML = `
+      <li class="page-item disabled"><span class="page-link">Trang trước</span></li>
+      <li class="page-item active"><span class="page-link">1</span></li>
+      <li class="page-item disabled"><span class="page-link">Trang sau</span></li>
+    `;
+    return;
+  }
+
+  let html = `
+    <li class="page-item ${currentUserPage === 1 ? 'disabled' : ''}">
+      <button type="button" class="page-link" onclick="goToUserPage(${currentUserPage - 1})" ${currentUserPage === 1 ? 'disabled' : ''}>Trang trước</button>
+    </li>
+  `;
+
+  for (let p = 1; p <= totalPages; p++) {
+    html += `
+      <li class="page-item ${p === currentUserPage ? 'active' : ''}">
+        <button type="button" class="page-link" onclick="goToUserPage(${p})">${p}</button>
+      </li>
+    `;
+  }
+
+  html += `
+    <li class="page-item ${currentUserPage === totalPages ? 'disabled' : ''}">
+      <button type="button" class="page-link" onclick="goToUserPage(${currentUserPage + 1})" ${currentUserPage === totalPages ? 'disabled' : ''}>Trang sau</button>
+    </li>
+  `;
+
+  paginationEl.innerHTML = html;
+}
+
+window.goToUserPage = function(page) {
+  currentUserPage = page;
+  renderUsersTable();
+};
+
 function renderUsersTable() {
   const tbody = document.getElementById('userTableBody');
   const countBadge = document.getElementById('userCountBadge');
+  const pendingBadge = document.getElementById('pendingUsersBadge');
+  const pendingNotice = document.getElementById('pendingTabNotice');
+  const paginationInfo = document.getElementById('userPaginationInfo');
   const searchInput = document.getElementById('userSearchInput');
   const roleFilter = document.getElementById('userRoleFilter');
   const statusFilter = document.getElementById('userStatusFilter');
   if (!tbody) return;
+
+  const isPendingTab = currentUserTab === 'pending';
+  const pendingCount = usersData.filter(u => u.status === 'pending').length;
+
+  if (pendingBadge) {
+    pendingBadge.innerText = pendingCount;
+    pendingBadge.className = pendingCount > 0
+      ? 'badge rounded-pill bg-warning text-dark ms-1'
+      : 'badge rounded-pill bg-secondary-subtle text-secondary ms-1';
+  }
+
+  document.querySelectorAll('#userTabNav [data-user-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.userTab === currentUserTab);
+  });
+
+  if (pendingNotice) {
+    pendingNotice.classList.toggle('d-none', !isPendingTab);
+    pendingNotice.classList.toggle('d-flex', isPendingTab);
+  }
+  if (statusFilter) {
+    statusFilter.classList.toggle('d-none', isPendingTab);
+  }
 
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   const roleVal = roleFilter ? roleFilter.value : 'all';
   const statusVal = statusFilter ? statusFilter.value : 'all';
 
   const filtered = usersData.filter(u => {
+    const matchTab = isPendingTab ? u.status === 'pending' : (u.status === 'active' || u.status === 'locked');
     const matchRole = roleVal === 'all' || u.role === roleVal;
-    const matchStatus = statusVal === 'all' || u.status === statusVal;
+    const matchStatus = isPendingTab || statusVal === 'all' || u.status === statusVal;
     const matchSearch = !query ||
       u.name.toLowerCase().includes(query) ||
       u.code.toLowerCase().includes(query) ||
       u.email.toLowerCase().includes(query) ||
       (u.phone && u.phone.toLowerCase().includes(query));
-    return matchRole && matchStatus && matchSearch;
+    return matchTab && matchRole && matchStatus && matchSearch;
   });
 
   if (countBadge) {
-    countBadge.innerText = `${filtered.length} tài khoản`;
+    countBadge.innerText = isPendingTab ? `${filtered.length} chờ duyệt` : `${filtered.length} tài khoản`;
   }
 
-  if (filtered.length === 0) {
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / currentUserPageSize));
+  if (currentUserPage > totalPages) currentUserPage = totalPages;
+  if (currentUserPage < 1) currentUserPage = 1;
+
+  const startIdx = (currentUserPage - 1) * currentUserPageSize;
+  const endIdx = Math.min(startIdx + currentUserPageSize, totalItems);
+  const pageItems = filtered.slice(startIdx, endIdx);
+
+  if (paginationInfo) {
+    paginationInfo.innerText = totalItems === 0
+      ? 'Hiển thị 0–0 trên tổng số 0 tài khoản'
+      : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} tài khoản`;
+  }
+  renderUserPagination(totalPages);
+
+  if (totalItems === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="text-center py-5 text-muted">
-          <i class="bi bi-people fs-3 d-block mb-2"></i>
-          Không tìm thấy tài khoản nào phù hợp với bộ lọc.
+          <i class="bi ${isPendingTab ? 'bi-check2-all text-success' : 'bi-people'} fs-3 d-block mb-2"></i>
+          ${isPendingTab ? 'Không có tài khoản nào đang chờ duyệt.' : 'Không tìm thấy tài khoản nào phù hợp với bộ lọc.'}
         </td>
       </tr>
     `;
     return;
   }
 
-  tbody.innerHTML = filtered.map(u => {
+  tbody.innerHTML = pageItems.map(u => {
     const initials = getUserInitials(u.name);
-    const approveBtn = u.status === 'pending'
-      ? `<button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt tài khoản" onclick="event.stopPropagation(); approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>`
-      : '';
+    let actionButtons = '';
 
-    let lockBtn = '';
-    if (u.status === 'locked') {
-      lockBtn = `<button type="button" class="btn btn-sm btn-light text-danger" title="Tài khoản đang bị khóa — Bấm để mở khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`;
-    } else if (u.status === 'active') {
-      lockBtn = `<button type="button" class="btn btn-sm btn-light text-success" title="Tài khoản đang mở — Bấm để khóa tài khoản" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+    if (isPendingTab) {
+      actionButtons = `
+        <button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt tài khoản" onclick="event.stopPropagation(); approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Từ chối / Xóa" onclick="event.stopPropagation(); rejectUser('${u.id}')"><i class="bi bi-trash3"></i></button>
+      `;
+    } else {
+      const lockBtn = u.status === 'locked'
+        ? `<button type="button" class="btn btn-sm btn-light text-danger" title="Tài khoản đang bị khóa — Bấm để mở khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`
+        : `<button type="button" class="btn btn-sm btn-light text-success" title="Tài khoản đang mở — Bấm để khóa tài khoản" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+      actionButtons = `
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        ${lockBtn}
+      `;
     }
 
     return `
@@ -974,9 +1423,7 @@ function renderUsersTable() {
         <td>${getUserRoleBadge(u.role)}</td>
         <td>${getUserStatusBadge(u.status)}</td>
         <td class="text-end text-nowrap">
-          ${approveBtn}
-          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
-          ${lockBtn}
+          ${actionButtons}
         </td>
       </tr>
     `;
@@ -1024,6 +1471,7 @@ function populateUserDetailModal(u) {
   if (actionsEl) {
     let btns = '';
     if (u.status === 'pending') {
+      btns += `<button type="button" class="btn btn-outline-danger fw-semibold px-3 me-2" onclick="rejectUser('${u.id}')"><i class="bi bi-trash3 me-1"></i>Từ chối / Xóa</button>`;
       btns += `<button type="button" class="btn btn-success fw-semibold px-3" onclick="approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt tài khoản</button>`;
     } else if (u.status === 'locked') {
       btns += `<button type="button" class="btn btn-success fw-semibold px-3" onclick="toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill me-1"></i>Mở khóa tài khoản</button>`;
@@ -1065,7 +1513,38 @@ window.approveUser = function(id) {
       }
       getSwalBootstrap().fire({
         title: "Đã duyệt!",
-        text: `Tài khoản "${user.name}" đã chuyển sang trạng thái Đang hoạt động.`,
+        text: `Tài khoản "${user.name}" đã chuyển sang Danh sách tài khoản với trạng thái Đang hoạt động.`,
+        icon: "success"
+      });
+    }
+  });
+};
+
+window.rejectUser = function(id) {
+  const user = usersData.find(u => u.id === id);
+  if (!user) return;
+
+  getSwalBootstrap().fire({
+    title: "Từ chối & xóa tài khoản?",
+    text: `Bạn có chắc muốn từ chối và xóa yêu cầu đăng ký của "${user.name}" (${user.code})?`,
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Từ chối & Xóa",
+    cancelButtonText: "Hủy",
+    reverseButtons: true
+  }).then((result) => {
+    if (result.isConfirmed) {
+      usersData = usersData.filter(u => u.id !== id);
+      if (currentDetailUserId === id) {
+        currentDetailUserId = null;
+        const modalEl = document.getElementById('userDetailModal');
+        const bsModal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+        if (bsModal) bsModal.hide();
+      }
+      renderUsersTable();
+      getSwalBootstrap().fire({
+        title: "Đã từ chối!",
+        text: `Đã xóa tài khoản chờ duyệt "${user.name}".`,
         icon: "success"
       });
     }
@@ -1107,10 +1586,45 @@ function initFilterAndSearch() {
   const userSearchInput = document.getElementById('userSearchInput');
   const userRoleFilter = document.getElementById('userRoleFilter');
   const userStatusFilter = document.getElementById('userStatusFilter');
+  const userPageSizeSelect = document.getElementById('userPageSizeSelect');
 
-  if (userSearchInput) userSearchInput.addEventListener('input', renderUsersTable);
-  if (userRoleFilter) userRoleFilter.addEventListener('change', renderUsersTable);
-  if (userStatusFilter) userStatusFilter.addEventListener('change', renderUsersTable);
+  document.querySelectorAll('#userTabNav [data-user-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextTab = btn.dataset.userTab;
+      if (nextTab && nextTab !== currentUserTab) {
+        currentUserTab = nextTab;
+        currentUserPage = 1;
+        renderUsersTable();
+      }
+    });
+  });
+
+  if (userPageSizeSelect) {
+    userPageSizeSelect.addEventListener('change', () => {
+      currentUserPageSize = parseInt(userPageSizeSelect.value, 10) || 5;
+      currentUserPage = 1;
+      renderUsersTable();
+    });
+  }
+
+  if (userSearchInput) {
+    userSearchInput.addEventListener('input', () => {
+      currentUserPage = 1;
+      renderUsersTable();
+    });
+  }
+  if (userRoleFilter) {
+    userRoleFilter.addEventListener('change', () => {
+      currentUserPage = 1;
+      renderUsersTable();
+    });
+  }
+  if (userStatusFilter) {
+    userStatusFilter.addEventListener('change', () => {
+      currentUserPage = 1;
+      renderUsersTable();
+    });
+  }
 
   // Modal Thêm Trưởng Khoa
   const formAddDean = document.getElementById('formAddDean');
@@ -1164,6 +1678,8 @@ function initFilterAndSearch() {
       };
 
       usersData.unshift(newDean);
+      currentUserTab = 'main';
+      currentUserPage = 1;
       renderUsersTable();
 
       const bsModal = bootstrap.Modal.getInstance(addDeanModalEl);
@@ -1238,6 +1754,8 @@ function initFilterAndSearch() {
       };
 
       usersData.unshift(newUser);
+      currentUserTab = 'main';
+      currentUserPage = 1;
       renderUsersTable();
 
       const bsModal = bootstrap.Modal.getInstance(addUserModalEl);
@@ -1364,6 +1882,22 @@ let schedulesData = [
     periods: '6 - 10',
     timeRange: '12:30 - 16:30',
     dateRange: '16-11-2026 đến 15-01-2027',
+    status: 'Đang diễn ra'
+  },
+  {
+    id: 'SCH_001_SANG_2511',
+    type: 'makeup_class',
+    course: 'Thực hành lập trình di động',
+    classSection: 'CNTT-11',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    teacher: 'Nguyễn Văn A',
+    room: 'D207', building: 'Tòa Khu D',
+    dayKey: 'th4',
+    dayLabel: 'Thứ 4',
+    dateStr: '2026-11-25',
+    periods: '1 - 5',
+    timeRange: '07:30 - 11:30',
+    dateRange: '',
     status: 'Đang diễn ra'
   },
   {
@@ -1873,7 +2407,7 @@ function renderScheduleCardHTML(s) {
         <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
           ${badgeHTML}
           <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-sm btn-light text-primary p-1 px-2" title="Điểm danh QR" onclick="openAttendanceForCourse('${safeCourse}', '${toISODate(currentSelectedDate)}')"><i class="bi bi-qr-code-scan me-1"></i> Điểm danh</button>
+            <button class="btn btn-sm btn-light text-primary p-1 px-2" title="Điểm danh QR" onclick="openAttendanceForCourse('${safeCourse}', '${toISODate(currentSelectedDate)}', '${s.periods || ''}')"><i class="bi bi-qr-code-scan me-1"></i> Điểm danh</button>
             <button class="btn btn-sm btn-schedule-cancel px-2 py-1" title="Báo hủy lịch (Tạm nghỉ)" onclick="cancelSchedule('${s.id}')"><i class="bi bi-calendar-x me-1"></i>Hủy lịch</button>
             <button class="btn btn-sm btn-light text-secondary p-1 px-2" title="Chỉnh sửa" onclick="editSchedule('${s.id}')"><i class="bi bi-pencil"></i></button>
             <span class="vr text-muted opacity-25"></span>

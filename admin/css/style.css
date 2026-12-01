@@ -341,12 +341,28 @@ body {
 }
 
 .qr-box {
+  position: relative;
   background: #ffffff;
   padding: 16px;
   border-radius: 16px;
   display: inline-block;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
   margin: 20px 0;
+  overflow: hidden;
+}
+
+.qr-locked-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(3px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  z-index: 2;
 }
 
 .pulse-badge {
@@ -371,9 +387,20 @@ body {
 }
 
 @keyframes pulse {
-  0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-  100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% {
+    transform: scale(0.9);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+
+  70% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+
+  100% {
+    transform: scale(0.9);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
 }
 
 /* Lost & Found & Market Cards */
@@ -494,8 +521,15 @@ body {
 }
 
 @keyframes fadeInPicker {
-  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .month-picker-header {
@@ -624,15 +658,18 @@ body {
 }
 
 .week-day-item.has-schedule-class .schedule-indicator-line {
-  background-color: #f59e0b; /* Gạch màu vàng: Lịch học */
+  background-color: #f59e0b;
+  /* Gạch màu vàng: Lịch học */
 }
 
 .week-day-item.has-schedule-exam .schedule-indicator-line {
-  background-color: #10b981; /* Gạch màu xanh lá: Lịch thi */
+  background-color: #10b981;
+  /* Gạch màu xanh lá: Lịch thi */
 }
 
 .week-day-item.has-schedule-canceled .schedule-indicator-line {
-  background-color: #ef4444; /* Gạch màu đỏ: Lịch bị hủy */
+  background-color: #ef4444;
+  /* Gạch màu đỏ: Lịch bị hủy */
 }
 
 /* Timeline Badge (như ảnh 2 và 3) */
@@ -680,15 +717,18 @@ body {
 }
 
 .schedule-item-card.type-class {
-  border-left: 6px solid #f59e0b; /* Màu vàng tương ứng chỉ báo lịch học */
+  border-left: 6px solid #f59e0b;
+  /* Màu vàng tương ứng chỉ báo lịch học */
 }
 
 .schedule-item-card.type-exam {
-  border-left: 6px solid #10b981; /* Màu xanh lá tương ứng chỉ báo lịch thi */
+  border-left: 6px solid #10b981;
+  /* Màu xanh lá tương ứng chỉ báo lịch thi */
 }
 
 .schedule-item-card.type-canceled {
-  border-left: 6px solid #ef4444; /* Màu đỏ tương ứng lịch bị hủy */
+  border-left: 6px solid #ef4444;
+  /* Màu đỏ tương ứng lịch bị hủy */
   background-color: #fffafb;
 }
 
@@ -912,7 +952,7 @@ body {
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
 }
 
-.form-select.is-invalid, 
+.form-select.is-invalid,
 .form-control.is-invalid {
   border-color: #ef4444 !important;
   background-color: #fef2f2 !important;
@@ -930,6 +970,7 @@ body {
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1059,8 +1100,13 @@ body {
 }
 
 @keyframes attFlashRow {
-  0% { background-color: #dcfce7; }
-  100% { background-color: transparent; }
+  0% {
+    background-color: #dcfce7;
+  }
+
+  100% {
+    background-color: transparent;
+  }
 }
 
 /* Sticky Header & Sticky Left Columns (STT, Mã SV, Họ và tên) for Large Classes */
@@ -1149,6 +1195,7 @@ body {
 }
 
 @media (max-width: 767px) {
+
   .teacher-class-grid,
   .teacher-class-grid.exam-mode {
     grid-template-columns: 1fr;
@@ -1286,14 +1333,79 @@ body {
   border-color: #10b981;
 }
 
+/* Attendance Toolbar Uniform Controls (38px height, 10px radius) */
+.att-toolbar-control {
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--slate-200);
+  font-size: 0.875rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  background-color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.att-toolbar-control:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.att-nav-btn-group {
+  height: 38px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+}
+
+.att-nav-square-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: #ffffff;
+  color: var(--dark);
+  transition: background-color 0.15s ease;
+}
+
+.att-nav-square-btn:first-child {
+  border-right: 1px solid var(--slate-200);
+}
+
+.att-nav-square-btn:hover:not(:disabled) {
+  background-color: var(--slate-100);
+  color: #4f46e5;
+}
+
+.att-nav-square-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.att-toolbar-btn {
+  height: 38px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
 /* Mobile responsive */
 @media (max-width: 991px) {
   .sidebar {
     transform: translateX(-100%);
   }
+
   .sidebar.show {
     transform: translateX(0);
   }
+
   .main-wrapper {
     margin-left: 0;
   }
