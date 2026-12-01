@@ -9,7 +9,7 @@
   <!-- Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261201g">
+  <link rel="stylesheet" href="css/style.css?v=20261201i">
 </head>
 <body>
 
@@ -517,7 +517,7 @@
               <p class="text-white-50 mb-1" id="qr-course-meta" style="font-size: 0.85rem;">Phòng D207 • GV: Nguyễn Văn A</p>
               <div class="mb-1">
                 <span class="badge bg-white bg-opacity-25 text-white px-2 py-1" id="qr-course-date-badge" style="font-size: 0.78rem;">
-                  <i class="bi bi-calendar-event me-1"></i>Ngày 25/11/2026
+                  <i class="bi bi-calendar-event me-1"></i>Đang tải ngày...
                 </span>
               </div>
 
@@ -560,7 +560,7 @@
                 <div>
                   <div class="d-flex align-items-center gap-2 flex-wrap">
                     <h6 class="card-title-custom mb-0"><i class="bi bi-table text-primary"></i> Bảng Điểm Danh Sinh Viên</h6>
-                    <span class="badge bg-info-subtle text-info border border-info-subtle" id="attTodayBadge">Hôm nay: 25/11/2026</span>
+                    <span class="badge bg-info-subtle text-info border border-info-subtle" id="attTodayBadge">Hôm nay: --/--/----</span>
                   </div>
                   <small class="text-muted">Để trống: Có mặt | <span class="text-danger fw-bold">X</span>: Vắng mặt | <span class="text-secondary fw-bold">—</span>: Chưa diễn ra</small>
                 </div>
@@ -662,9 +662,22 @@
       <section id="section-lost-found" class="page-section d-none">
         <div class="content-card">
           <div class="card-header-custom flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
               <h6 class="card-title-custom mb-0"><i class="bi bi-search-heart-fill text-danger"></i> Quản lý Tin Đồ Thất Lạc & Nhặt Được Đồ</h6>
-              <span class="badge bg-light text-secondary border" id="lostFoundCountBadge">0 tin</span>
+              <div class="schedule-nav-segmented ms-md-2" id="lostFoundTabNav" role="tablist" aria-label="Trạng thái tin đồ thất lạc">
+                <button type="button" class="btn btn-sm active" data-lf-tab="pending">
+                  <i class="bi bi-hourglass-split me-1"></i>Đợi duyệt
+                  <span class="badge rounded-pill bg-warning text-dark ms-1" id="lfPendingTabCount">0</span>
+                </button>
+                <button type="button" class="btn btn-sm" data-lf-tab="approved">
+                  <i class="bi bi-check2-circle me-1"></i>Đã duyệt
+                  <span class="badge rounded-pill bg-primary-subtle text-primary ms-1" id="lfApprovedTabCount">0</span>
+                </button>
+                <button type="button" class="btn btn-sm" data-lf-tab="returned">
+                  <i class="bi bi-box2-heart me-1"></i>Đã trao trả
+                  <span class="badge rounded-pill bg-success-subtle text-success ms-1" id="lfReturnedTabCount">0</span>
+                </button>
+              </div>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <input type="text" id="lostFoundSearchInput" class="form-control form-control-sm" placeholder="Tìm tên đồ vật, khu vực, mô tả..." style="width: 230px;">
@@ -674,11 +687,6 @@
                 <option value="Căng-tin">Căng-tin</option>
                 <option value="Thư viện">Thư viện</option>
                 <option value="Nhà để xe">Nhà để xe</option>
-              </select>
-              <select class="form-select form-select-sm" id="lostFoundApprovalFilter" style="width: 150px;">
-                <option value="all">Tất cả trạng thái</option>
-                <option value="pending">Chờ duyệt</option>
-                <option value="approved">Đã duyệt</option>
               </select>
             </div>
           </div>
@@ -695,9 +703,18 @@
       <section id="section-market" class="page-section d-none">
         <div class="content-card">
           <div class="card-header-custom flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
               <h6 class="card-title-custom mb-0"><i class="bi bi-shop text-primary"></i> Quản lý Góc Chợ Sinh Viên (Thanh lý đồ dùng, giáo trình)</h6>
-              <span class="badge bg-light text-secondary border" id="marketCountBadge">0 bài</span>
+              <div class="schedule-nav-segmented ms-md-2" id="marketTabNav" role="tablist" aria-label="Trạng thái bài chợ sinh viên">
+                <button type="button" class="btn btn-sm active" data-mk-tab="pending">
+                  <i class="bi bi-hourglass-split me-1"></i>Đợi duyệt
+                  <span class="badge rounded-pill bg-warning text-dark ms-1" id="mkPendingTabCount">0</span>
+                </button>
+                <button type="button" class="btn btn-sm" data-mk-tab="approved">
+                  <i class="bi bi-check2-circle me-1"></i>Đã duyệt
+                  <span class="badge rounded-pill bg-success-subtle text-success ms-1" id="mkApprovedTabCount">0</span>
+                </button>
+              </div>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <input type="text" id="marketSearchInput" class="form-control form-control-sm" placeholder="Tìm tên món đồ, người bán..." style="width: 220px;">
@@ -706,11 +723,6 @@
                 <option value="Giáo trình">Giáo trình & Tài liệu</option>
                 <option value="Đồ phòng trọ">Đồ dùng phòng trọ</option>
                 <option value="Thiết bị">Thiết bị điện tử</option>
-              </select>
-              <select class="form-select form-select-sm" id="marketApprovalFilter" style="width: 150px;">
-                <option value="all">Tất cả trạng thái</option>
-                <option value="pending">Chờ duyệt</option>
-                <option value="approved">Đã duyệt</option>
               </select>
             </div>
           </div>
@@ -1275,6 +1287,69 @@
     </div>
   </div>
 
+  <!-- MODAL: XEM CHI TIẾT BÀI VIẾT (TÌM ĐỒ THẤT LẠC / CHỢ SINH VIÊN) -->
+  <div class="modal fade" id="postDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span id="postDetailTypeIcon" class="avatar-sm bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-center" style="width: 38px; height: 38px;">
+              <i class="bi bi-card-text fs-5"></i>
+            </span>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="postDetailModalTitle">Chi tiết bài viết</h5>
+              <small class="text-muted" id="postDetailModalSubtitle">Thông tin kiểm duyệt bài đăng sinh viên</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="row g-4 align-items-start">
+            <div class="col-md-5">
+              <img id="postDetailImg" src="" alt="Ảnh bài viết" class="w-100 rounded-4 border shadow-sm" style="height: 240px; object-fit: cover;">
+            </div>
+            <div class="col-md-7">
+              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <span id="postDetailCategoryBadge"></span>
+                <span id="postDetailStatusBadge"></span>
+              </div>
+              <h5 class="fw-bold text-dark mb-2" id="postDetailTitle"></h5>
+              <div class="mb-2 d-none" id="postDetailPriceRow"></div>
+              <div class="small text-muted mb-3" id="postDetailMetaRow"></div>
+
+              <div class="p-3 rounded-3 bg-light border mb-3">
+                <div class="small fw-semibold text-secondary mb-1"><i class="bi bi-file-text me-1"></i>Nội dung mô tả chi tiết</div>
+                <p class="mb-0 text-dark small" id="postDetailDesc" style="line-height: 1.55;"></p>
+              </div>
+
+              <div class="p-3 rounded-3 border bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px; font-size: 13px;" id="postDetailAuthorInitials">SV</div>
+                  <div>
+                    <div class="small text-muted" style="font-size: 11px;">Người đăng bài</div>
+                    <div class="fw-bold text-dark small" id="postDetailAuthorName">—</div>
+                  </div>
+                </div>
+                <div class="text-end">
+                  <div class="small text-muted" style="font-size: 11px;">Mã số sinh viên (MSSV)</div>
+                  <span class="badge bg-light text-dark border fw-semibold" id="postDetailAuthorMssv">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Đóng</button>
+          <div class="d-flex align-items-center gap-2 flex-wrap" id="postDetailActions">
+            <!-- Populated dynamically by app.js -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
 
@@ -1287,6 +1362,6 @@
   <!-- SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <!-- App JS -->
-  <script src="js/app.js?v=20261201g"></script>
+  <script src="js/app.js?v=20261201i"></script>
 </body>
 </html>

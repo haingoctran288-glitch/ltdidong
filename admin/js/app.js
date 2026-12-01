@@ -180,8 +180,8 @@ function initQRCode() {
   }
 
   function renderTimerUI() {
-    if (currentQrSessionStatus === 'future') {
-      if (timerDisplay) timerDisplay.innerText = 'Đã khóa';
+    if (currentQrSessionStatus === 'future' || currentQrSessionStatus === 'today_upcoming') {
+      if (timerDisplay) timerDisplay.innerText = currentQrSessionStatus === 'today_upcoming' ? 'Chưa tới giờ' : 'Đã khóa';
       if (progressBar) {
         progressBar.style.width = '0%';
         progressBar.className = 'progress-bar bg-secondary';
@@ -189,7 +189,7 @@ function initQRCode() {
       return;
     }
 
-    if (currentQrSessionStatus === 'past') {
+    if (currentQrSessionStatus === 'past' || currentQrSessionStatus === 'today_ended') {
       if (timerDisplay) timerDisplay.innerText = 'Đã kết thúc';
       if (progressBar) {
         progressBar.style.width = '0%';
@@ -215,12 +215,18 @@ function initQRCode() {
   }
 
   function updateSessionUIState() {
-    const isLocked = currentQrSessionStatus === 'future' || currentQrSessionStatus === 'past';
+    const isLocked = currentQrSessionStatus !== 'ongoing';
 
     if (lockedOverlay) {
       if (currentQrSessionStatus === 'future') {
         lockedOverlay.classList.remove('d-none');
         if (lockedText) lockedText.innerText = 'Buổi học chưa diễn ra — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'today_upcoming') {
+        lockedOverlay.classList.remove('d-none');
+        if (lockedText) lockedText.innerText = 'Hôm nay nhưng chưa tới giờ học — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'today_ended') {
+        lockedOverlay.classList.remove('d-none');
+        if (lockedText) lockedText.innerText = 'Đã kết thúc ca học hôm nay — Chỉ sửa điểm danh tay';
       } else if (currentQrSessionStatus === 'past') {
         lockedOverlay.classList.remove('d-none');
         if (lockedText) lockedText.innerText = 'Buổi học đã diễn ra — Chỉ sửa điểm danh tay';
@@ -233,6 +239,12 @@ function initQRCode() {
       if (currentQrSessionStatus === 'future') {
         qrNotice.classList.remove('d-none');
         qrNotice.innerText = 'Buổi học chưa diễn ra — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'today_upcoming') {
+        qrNotice.classList.remove('d-none');
+        qrNotice.innerText = 'Chưa tới giờ bắt đầu ca hôm nay — Khóa tạo mã QR';
+      } else if (currentQrSessionStatus === 'today_ended') {
+        qrNotice.classList.remove('d-none');
+        qrNotice.innerText = 'Đã kết thúc ca hôm nay — Chỉ xem hoặc sửa điểm danh tay trên bảng';
       } else if (currentQrSessionStatus === 'past') {
         qrNotice.classList.remove('d-none');
         qrNotice.innerText = 'Buổi học đã qua — Chỉ xem hoặc sửa điểm danh tay trên bảng';
@@ -259,6 +271,10 @@ function initQRCode() {
     if (sessionStatusText) {
       if (currentQrSessionStatus === 'future') {
         sessionStatusText.innerText = 'BUỔI CHƯA DIỄN RA • KHÓA QR';
+      } else if (currentQrSessionStatus === 'today_upcoming') {
+        sessionStatusText.innerText = 'CHƯA TỚI GIỜ HỌC HÔM NAY • KHÓA QR';
+      } else if (currentQrSessionStatus === 'today_ended') {
+        sessionStatusText.innerText = 'ĐÃ KẾT THÚC CA HÔM NAY • ĐÓNG QR';
       } else if (currentQrSessionStatus === 'past') {
         sessionStatusText.innerText = 'BUỔI ĐÃ DIỄN RA • ĐÓNG QR';
       } else if (isQrSessionActive) {
@@ -346,13 +362,77 @@ function initQRCode() {
   stopAndResetSession('ongoing');
 }
 
-// Mốc ngày hiện tại giả lập: 25/11/2026
-const SIMULATED_TODAY_ISO = '2026-11-25';
+// Thời gian thật theo local system/browser (không lệch UTC)
+function getRealTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
-function getSessionTimeStatus(isoDate) {
-  if (isoDate < SIMULATED_TODAY_ISO) return 'past';      // Đã diễn ra
-  if (isoDate === SIMULATED_TODAY_ISO) return 'ongoing'; // Đang diễn ra (Hôm nay)
-  return 'future';                                       // Chưa diễn ra (Tương lai)
+function getRealTodayVN() {
+  const now = new Date();
+  const d = String(now.getDate()).padStart(2, '0');
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const y = now.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+function getCurrentMinutesOfDay() {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+function getSessionTimeBoundsMinutes(timeRange, periodsStr) {
+  if (timeRange) {
+    const match = timeRange.match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
+    if (match) {
+      const startMin = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      const endMin = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+      return { startMin, endMin };
+    }
+  }
+  const periodMap = {
+    1: [7 * 60 + 30, 8 * 60 + 15],
+    2: [8 * 60 + 15, 9 * 60],
+    3: [9 * 60 + 10, 9 * 60 + 55],
+    4: [10 * 60, 10 * 60 + 45],
+    5: [10 * 60 + 45, 11 * 60 + 30],
+    6: [12 * 60 + 30, 13 * 60 + 15],
+    7: [13 * 60 + 15, 14 * 60],
+    8: [14 * 60 + 10, 14 * 60 + 55],
+    9: [15 * 60, 15 * 60 + 45],
+    10: [15 * 60 + 45, 16 * 60 + 30],
+    11: [17 * 60 + 30, 18 * 60 + 15],
+    12: [18 * 60 + 15, 19 * 60],
+    13: [19 * 60, 19 * 60 + 45],
+    14: [19 * 60 + 45, 20 * 60 + 30],
+    15: [20 * 60 + 30, 21 * 60 + 15]
+  };
+  const nums = (periodsStr || '').match(/\d+/g);
+  if (nums && nums.length > 0) {
+    const firstP = parseInt(nums[0], 10);
+    const lastP = parseInt(nums[nums.length - 1], 10);
+    if (periodMap[firstP] && periodMap[lastP]) {
+      return { startMin: periodMap[firstP][0], endMin: periodMap[lastP][1] };
+    }
+  }
+  return null;
+}
+
+function getSessionTimeStatus(isoDate, timeRange = '', periodsStr = '') {
+  const todayIso = getRealTodayISO();
+  if (isoDate < todayIso) return 'past';         // Đã diễn ra (quá khứ)
+  if (isoDate > todayIso) return 'future';       // Chưa diễn ra (tương lai)
+
+  // Nếu đúng ngày hôm nay: kiểm tra khung giờ ca học
+  const bounds = getSessionTimeBoundsMinutes(timeRange, periodsStr);
+  if (!bounds) return 'ongoing';
+  const nowMin = getCurrentMinutesOfDay();
+  if (nowMin < bounds.startMin) return 'today_upcoming';
+  if (nowMin > bounds.endMin) return 'today_ended';
+  return 'ongoing';
 }
 
 function formatShortDayMonth(isoDate) {
@@ -428,7 +508,7 @@ function getValidAttendanceSessions(courseName) {
               classSection: s.classSection || '',
               scheduleId: s.id,
               isMakeup: false,
-              status: getSessionTimeStatus(iso)
+              status: getSessionTimeStatus(iso, s.timeRange || '', periodsText)
             });
           }
         }
@@ -449,7 +529,7 @@ function getValidAttendanceSessions(courseName) {
           classSection: s.classSection || '',
           scheduleId: s.id,
           isMakeup: true,
-          status: getSessionTimeStatus(s.dateStr)
+          status: getSessionTimeStatus(s.dateStr, s.timeRange || '', periodsText)
         });
       }
     }
@@ -508,7 +588,7 @@ function getStudentAttendanceStatus(student, sessionKey) {
 
 let currentAttCourse = 'Thực hành lập trình di động';
 let currentAttendanceMode = 'daily'; // 'daily' | 'summary'
-let currentAttendanceDateIso = SIMULATED_TODAY_ISO;
+let currentAttendanceDateIso = getRealTodayISO();
 let currentAttendanceSessionKey = '';
 let currentAttSearch = '';
 let currentAttClass = 'all';
@@ -553,7 +633,7 @@ function updateQRCardContext(shouldRegenerate = false, activeSession = null) {
   }
   if (dateBadgeEl) {
     const isoVal = sessionObj ? sessionObj.iso : currentAttendanceDateIso;
-    const formattedDate = isoVal ? formatVNStandardDate(isoVal).replace(/-/g, '/') : '25/11/2026';
+    const formattedDate = isoVal ? formatVNStandardDate(isoVal).replace(/-/g, '/') : getRealTodayVN();
     const shiftText = sessionObj
       ? ` • Tiết ${sessionObj.periods}${sessionObj.timeRange ? ` (${sessionObj.timeRange})` : ''}`
       : '';
@@ -627,7 +707,7 @@ function initAttendanceManager() {
     courseSelect.addEventListener('change', () => {
       currentAttCourse = courseSelect.value;
       currentAttendanceSessionKey = '';
-      currentAttendanceDateIso = SIMULATED_TODAY_ISO;
+      currentAttendanceDateIso = getRealTodayISO();
       currentAttPage = 1;
       renderAttendanceTable();
       updateQRCardContext(true);
@@ -670,8 +750,10 @@ function initAttendanceManager() {
   if (btnTodaySession) {
     btnTodaySession.addEventListener('click', () => {
       const sessions = getValidAttendanceSessions(currentAttCourse);
+      const todayIso = getRealTodayISO();
       const todaySess = sessions.find(s => s.status === 'ongoing')
-        || sessions.filter(s => s.status === 'past').pop()
+        || sessions.find(s => s.iso === todayIso)
+        || sessions.filter(s => s.status === 'past' || s.status === 'today_ended').pop()
         || sessions[0];
       if (todaySess) {
         currentAttendanceSessionKey = todaySess.sessionKey;
@@ -752,6 +834,7 @@ function initAttendanceManager() {
   });
 
   renderAttendanceTable();
+  updateQRCardContext(true);
 }
 
 function renderAttendanceTable(highlightMssv = null) {
@@ -768,9 +851,16 @@ function renderAttendanceTable(highlightMssv = null) {
   const paginationControls = document.getElementById('attPaginationControls');
   if (!thead || !tbody) return;
 
+  const todayBadgeEl = document.getElementById('attTodayBadge');
+  if (todayBadgeEl) {
+    todayBadgeEl.innerText = `Hôm nay: ${getRealTodayVN()}`;
+  }
+
   // 1. Lấy danh sách tất cả phiên học hợp lệ (tách riêng từng ca theo tiết)
   const sessions = getValidAttendanceSessions(currentAttCourse);
-  const completedOrOngoingSessions = sessions.filter(sess => sess.status === 'past' || sess.status === 'ongoing');
+  const completedOrOngoingSessions = sessions.filter(sess =>
+    sess.status === 'past' || sess.status === 'ongoing' || sess.status === 'today_ended'
+  );
 
   // Đếm số ca mỗi ngày để gắn nhãn gọn trên bảng tổng hợp
   const dateSessionCounts = new Map();
@@ -779,10 +869,12 @@ function renderAttendanceTable(highlightMssv = null) {
   });
 
   // Đảm bảo phiên/ngày đang chọn hợp lệ (mặc định ưu tiên buổi Hôm nay)
+  const realTodayIso = getRealTodayISO();
   let activeSession = sessions.find(sess => sess.sessionKey === currentAttendanceSessionKey) || null;
   if (!activeSession) {
     activeSession = sessions.find(sess => sess.iso === currentAttendanceDateIso)
       || sessions.find(sess => sess.status === 'ongoing')
+      || sessions.find(sess => sess.iso === realTodayIso)
       || completedOrOngoingSessions[completedOrOngoingSessions.length - 1]
       || sessions[0]
       || null;
@@ -819,7 +911,13 @@ function renderAttendanceTable(highlightMssv = null) {
       sessionStatusBadge.classList.remove('d-none');
       if (activeSession.status === 'ongoing') {
         sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-success-subtle text-success border border-success-subtle';
-        sessionStatusBadge.innerText = 'Hôm nay';
+        sessionStatusBadge.innerText = 'Hôm nay · Đang diễn ra';
+      } else if (activeSession.status === 'today_upcoming') {
+        sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+        sessionStatusBadge.innerText = 'Hôm nay · Chưa tới giờ';
+      } else if (activeSession.status === 'today_ended') {
+        sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-secondary-subtle text-secondary border border-secondary-subtle';
+        sessionStatusBadge.innerText = 'Đã kết thúc ca hôm nay';
       } else if (activeSession.status === 'past') {
         sessionStatusBadge.className = 'badge rounded-pill px-2 py-1 fw-semibold bg-secondary-subtle text-secondary border border-secondary-subtle';
         sessionStatusBadge.innerText = 'Đã diễn ra';
@@ -835,7 +933,7 @@ function renderAttendanceTable(highlightMssv = null) {
   if (btnPrevSession) btnPrevSession.disabled = activeIdx <= 0;
   if (btnNextSession) btnNextSession.disabled = activeIdx === -1 || activeIdx >= sessions.length - 1;
   if (btnTodaySession) {
-    const hasToday = sessions.some(s => s.status === 'ongoing');
+    const hasToday = sessions.some(s => s.iso === realTodayIso);
     btnTodaySession.disabled = sessions.length === 0;
     btnTodaySession.innerText = hasToday ? 'Hôm nay' : 'Gần nhất';
   }
@@ -846,10 +944,15 @@ function renderAttendanceTable(highlightMssv = null) {
       sessionStateNote.innerHTML = '<span class="text-muted">Chưa có buổi học nào được xếp.</span>';
     } else {
       const periodPretty = activeSession.periods.replace(/\s*-\s*/, '–');
+      const timeRangeText = activeSession.timeRange ? ` (${activeSession.timeRange.replace(/\s*-\s*/, '–')})` : '';
       if (activeSession.status === 'future') {
         sessionStateNote.innerHTML = '<span class="text-warning-emphasis"><i class="bi bi-lock-fill me-1"></i>Buổi học chưa diễn ra — Khóa điểm danh</span>';
+      } else if (activeSession.status === 'today_upcoming') {
+        sessionStateNote.innerHTML = `<span class="text-warning-emphasis"><i class="bi bi-clock me-1"></i>Chưa tới giờ học hôm nay (Tiết ${periodPretty}${timeRangeText}) — Khóa điểm danh</span>`;
+      } else if (activeSession.status === 'today_ended') {
+        sessionStateNote.innerHTML = `<span class="text-secondary"><i class="bi bi-clock-history me-1"></i>Đã kết thúc ca hôm nay (Tiết ${periodPretty}${timeRangeText}) — Bấm vào ô trên bảng để sửa tay</span>`;
       } else if (activeSession.status === 'ongoing') {
-        sessionStateNote.innerHTML = `<span class="text-success"><i class="bi bi-circle-fill me-1" style="font-size: 0.55rem; vertical-align: middle;"></i>Đang diễn ra hôm nay (Tiết ${periodPretty}) — Bấm vào ô trên bảng để sửa tay</span>`;
+        sessionStateNote.innerHTML = `<span class="text-success"><i class="bi bi-circle-fill me-1" style="font-size: 0.55rem; vertical-align: middle;"></i>Đang diễn ra hôm nay (Tiết ${periodPretty}${timeRangeText}) — Bấm vào ô trên bảng để sửa tay</span>`;
       } else {
         sessionStateNote.innerHTML = `<span class="text-secondary"><i class="bi bi-clock-history me-1"></i>Buổi đã diễn ra (Tiết ${periodPretty}) — Bấm vào ô trên bảng để sửa tay</span>`;
       }
@@ -872,7 +975,9 @@ function renderAttendanceTable(highlightMssv = null) {
         const hasMultipleInDay = (dateSessionCounts.get(sess.iso) || 1) > 1;
         const periodTag = (hasMultipleInDay || currentAttendanceMode === 'daily') ? ` (T${sess.periodsCompact})` : '';
         const badge = sess.isMakeup ? ' <span class="badge bg-info-subtle text-info" style="font-size:10px;">Bù</span>' : '';
-        const futureTag = sess.status === 'future' ? '<div class="text-muted fw-normal" style="font-size:10px;">Chưa tới</div>' : '';
+        const futureTag = (sess.status === 'future' || sess.status === 'today_upcoming')
+          ? `<div class="text-muted fw-normal" style="font-size:10px;">${sess.status === 'today_upcoming' ? 'Chưa tới giờ' : 'Chưa tới'}</div>`
+          : '';
         return `<th class="text-center">${sess.label}${periodTag}${badge}${futureTag}</th>`;
       }).join('')}
       <th class="text-center text-nowrap">Số buổi học / Số buổi vắng</th>
@@ -896,8 +1001,9 @@ function renderAttendanceTable(highlightMssv = null) {
   if (statsBadge) {
     if (!activeSession) {
       statsBadge.innerText = 'Chưa có buổi học';
-    } else if (activeSession.status === 'future') {
-      statsBadge.innerText = `${activeSession.label} · Tiết ${activeSession.periods} • Chưa diễn ra (${totalFiltered} SV)`;
+    } else if (activeSession.status === 'future' || activeSession.status === 'today_upcoming') {
+      const labelTxt = activeSession.status === 'today_upcoming' ? 'Chưa tới giờ học' : 'Chưa diễn ra';
+      statsBadge.innerText = `${activeSession.label} · Tiết ${activeSession.periods} • ${labelTxt} (${totalFiltered} SV)`;
     } else {
       let dailyPresentCount = 0;
       filteredStudents.forEach(s => {
@@ -938,7 +1044,7 @@ function renderAttendanceTable(highlightMssv = null) {
       });
 
       const dayCellsHTML = sessionsToShow.map(sess => {
-        if (sess.status === 'future') {
+        if (sess.status === 'future' || sess.status === 'today_upcoming') {
           return `
             <td class="att-cell att-cell-future" title="Ca học ngày ${sess.label} (Tiết ${sess.periods}) chưa diễn ra">
               <span class="att-future-mark">—</span>
@@ -1984,7 +2090,8 @@ let schedulesData = [
   }
 ];
 
-let currentSelectedDate = new Date(2026, 10, 18); // 18/11/2026
+const _realNowInit = new Date();
+let currentSelectedDate = new Date(_realNowInit.getFullYear(), _realNowInit.getMonth(), _realNowInit.getDate());
 let currentSelectedDayKey = 'th4';
 let currentSelectedDayLabel = 'Th 4, 18/11';
 let currentSelectedYear = 2026;
@@ -3936,7 +4043,9 @@ let lostFoundData = [
     title: 'Ví da màu nâu chứa CCCD & Thẻ SV',
     area: 'Căng-tin',
     locationText: 'Căng-tin Tòa B',
-    description: 'Tên trên thẻ là "Trần Văn Bình", ai nhặt được xin liên hệ giúp mình nhé!',
+    description: 'Trong ví có CCCD, thẻ sinh viên mang tên Trần Văn Bình và một số giấy tờ xe. Ai nhặt được xin liên hệ hoặc gửi về phòng Công tác Sinh viên giúp mình nhé!',
+    authorName: 'Trần Văn Bình',
+    authorMssv: '21050412',
     timeLabel: 'Hôm nay, 10:15',
     image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'pending',
@@ -3948,7 +4057,9 @@ let lostFoundData = [
     title: 'Cục sạc Laptop Asus Type-C',
     area: 'Thư viện',
     locationText: 'Bàn học Thư Viện Tầng 3',
-    description: 'Mình gửi lại ở quầy thủ thư thư viện, bạn nào quên qua nhận nhé.',
+    description: 'Mình nhặt được cục sạc Asus Type-C 65W ở dãy bàn gần cửa sổ tầng 3 lúc 16h. Đã gửi lại ở quầy thủ thư thư viện, bạn nào quên qua nhận nhé.',
+    authorName: 'Nguyễn Thị Lan Anh',
+    authorMssv: '21050288',
     timeLabel: 'Hôm qua, 16:30',
     image: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'approved',
@@ -3960,7 +4071,9 @@ let lostFoundData = [
     title: 'Chùm chìa khóa xe máy có móc gấu bông',
     area: 'Nhà để xe',
     locationText: 'Bãi giữ xe Tòa A',
-    description: 'Chùm có 3 chìa và 1 thẻ từ thang máy chung cư.',
+    description: 'Chùm có 3 chìa khóa Honda và 1 thẻ từ thang máy chung cư màu xanh dương, gắn móc khóa gấu bông nhỏ màu nâu.',
+    authorName: 'Phạm Hoàng Minh',
+    authorMssv: '22050195',
     timeLabel: '2 ngày trước',
     image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'pending',
@@ -3972,7 +4085,9 @@ let lostFoundData = [
     title: 'Tai nghe Bluetooth AirPods Pro trắng',
     area: 'Tòa A',
     locationText: 'Phòng học A204 - Tòa A',
-    description: 'Nhặt được ở bàn đầu dãy bên trái sau ca học sáng, đã bàn giao văn phòng khoa.',
+    description: 'Nhặt được hộp sạc AirPods Pro màu trắng ở bàn đầu dãy bên trái sau ca học sáng, đã bàn giao văn phòng khoa để trả lại chính chủ.',
+    authorName: 'Lê Quốc Khánh',
+    authorMssv: '20050831',
     timeLabel: '3 ngày trước',
     image: 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'approved',
@@ -3981,14 +4096,30 @@ let lostFoundData = [
   {
     id: 'LF_005',
     type: 'lost',
+    title: 'Bình giữ nhiệt Lock&Lock màu xanh navy',
+    area: 'Tòa A',
+    locationText: 'Phòng A305 - Tòa A',
+    description: 'Mình để quên bình nước Lock&Lock 500ml dưới ngăn bàn dãy giữa sau giờ Thực hành lập trình. Bạn nào thấy cho mình xin lại nhé.',
+    authorName: 'Võ Minh Thư',
+    authorMssv: '21050764',
+    timeLabel: 'Hôm qua, 11:45',
+    image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved',
+    isReturned: false
+  },
+  {
+    id: 'LF_006',
+    type: 'lost',
     title: 'Thẻ sinh viên & Áo khoác dù xanh đen',
     area: 'Nhà để xe',
     locationText: 'Cổng phụ Nhà để xe Khu B',
-    description: 'Làm rơi khi lấy xe ra về chiều qua, mong các bạn hỗ trợ chia sẻ giúp.',
-    timeLabel: 'Hôm nay, 08:40',
+    description: 'Làm rơi khi lấy xe ra về chiều tuần trước. Đã liên hệ bảo vệ cổng B và nhận lại đầy đủ đồ.',
+    authorName: 'Đặng Gia Huy',
+    authorMssv: '22050340',
+    timeLabel: '4 ngày trước',
     image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&auto=format&fit=crop&q=80',
-    approvalStatus: 'pending',
-    isReturned: false
+    approvalStatus: 'approved',
+    isReturned: true
   }
 ];
 
@@ -4000,6 +4131,9 @@ let marketData = [
     priceText: '50.000 đ',
     oldPriceText: '180.000 đ',
     seller: 'Lê Minh (D18)',
+    authorName: 'Lê Hoàng Minh',
+    authorMssv: '20050118',
+    description: 'Trọn bộ 3 cuốn giáo trình Lập trình Di động, Thiết kế Web và Cơ sở dữ liệu. Sách còn sạch đẹp, không rách trang, có ghi chú highlight phần ôn thi.',
     image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'pending'
   },
@@ -4010,6 +4144,9 @@ let marketData = [
     priceText: '280.000 đ',
     oldPriceText: '',
     seller: 'Trần Thu (D19)',
+    authorName: 'Trần Thị Minh Thu',
+    authorMssv: '21050249',
+    description: 'Máy tính chính hãng có tem chống giả, phím bấm nhạy, màn hình rõ nét. Mình học xong các môn toán đại cương nên pass lại cho các bạn khóa dưới.',
     image: 'https://images.unsplash.com/photo-1584679109597-c656b19974c9?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'approved'
   },
@@ -4020,7 +4157,10 @@ let marketData = [
     priceText: '70.000 đ',
     oldPriceText: '',
     seller: 'Huy Hoàng (D20)',
-    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80',
+    authorName: 'Nguyễn Huy Hoàng',
+    authorMssv: '21050633',
+    description: 'Đèn bàn học Rạng Đông ánh sáng vàng dịu mắt, khớp xoay linh hoạt, kèm sẵn bóng LED 5W đang dùng tốt. Giao dịch trực tiếp tại cổng trường.',
+    image: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'pending'
   },
   {
@@ -4030,6 +4170,9 @@ let marketData = [
     priceText: '220.000 đ',
     oldPriceText: '',
     seller: 'Nam Phong (D19)',
+    authorName: 'Vũ Nam Phong',
+    authorMssv: '21050511',
+    description: 'Bàn phím cơ TKL nhỏ gọn, đèn LED Rainbow hoạt động bình thường, không liệt phím nào. Tặng kèm keypuller vệ sinh phím.',
     image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'approved'
   },
@@ -4040,16 +4183,46 @@ let marketData = [
     priceText: '95.000 đ',
     oldPriceText: '160.000 đ',
     seller: 'Ngọc Anh (D21)',
+    authorName: 'Phạm Ngọc Anh',
+    authorMssv: '22050408',
+    description: 'Kệ gỗ MDF phủ melamine chống ẩm, kích thước 40x20x45cm, để vừa sách giáo trình và laptop nhỏ gọn trên bàn học.',
     image: 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=500&auto=format&fit=crop&q=80',
     approvalStatus: 'pending'
+  },
+  {
+    id: 'MK_006',
+    category: 'Giáo trình',
+    title: 'Giáo trình Mạng máy tính & An toàn thông tin',
+    priceText: '40.000 đ',
+    oldPriceText: '110.000 đ',
+    seller: 'Quốc Bảo (D20)',
+    authorName: 'Huỳnh Quốc Bảo',
+    authorMssv: '21050890',
+    description: 'Sách bản in chính thức của nhà xuất bản, còn mới 90%, phù hợp cho sinh viên ngành CNTT và An toàn thông tin.',
+    image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80',
+    approvalStatus: 'approved'
   }
 ];
 
-function getModerationBadgeHtml(status) {
+let currentLostFoundTab = 'pending'; // 'pending' | 'approved' | 'returned'
+let currentMarketTab = 'pending';    // 'pending' | 'approved'
+let currentPostDetailContext = null; // { type: 'lost' | 'market', id: string }
+
+function getLostFoundStatusBadgeHtml(item) {
+  if (item.isReturned) {
+    return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đã trao trả</span>';
+  }
+  if (item.approvalStatus === 'approved') {
+    return '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Đã duyệt</span>';
+  }
+  return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Đợi duyệt</span>';
+}
+
+function getMarketStatusBadgeHtml(status) {
   if (status === 'approved') {
     return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đã duyệt</span>';
   }
-  return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Chờ duyệt</span>';
+  return '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Đợi duyệt</span>';
 }
 
 function getMarketCategoryBadgeHtml(category) {
@@ -4064,43 +4237,58 @@ function getMarketCategoryBadgeHtml(category) {
 
 function renderLostFoundGrid() {
   const grid = document.getElementById('lostFoundGrid');
-  const countBadge = document.getElementById('lostFoundCountBadge');
   const sidebarBadge = document.getElementById('lostFoundSidebarBadge');
+  const pendingTabBadge = document.getElementById('lfPendingTabCount');
+  const approvedTabBadge = document.getElementById('lfApprovedTabCount');
+  const returnedTabBadge = document.getElementById('lfReturnedTabCount');
   const searchInput = document.getElementById('lostFoundSearchInput');
   const areaFilter = document.getElementById('lostFoundAreaFilter');
-  const approvalFilter = document.getElementById('lostFoundApprovalFilter');
   if (!grid) return;
 
-  const pendingCount = lostFoundData.filter(item => item.approvalStatus === 'pending').length;
-  if (sidebarBadge) {
-    sidebarBadge.innerText = `${pendingCount} mới`;
-  }
+  const pendingTotal = lostFoundData.filter(i => i.approvalStatus === 'pending').length;
+  const approvedTotal = lostFoundData.filter(i => i.approvalStatus === 'approved' && !i.isReturned).length;
+  const returnedTotal = lostFoundData.filter(i => i.isReturned).length;
+
+  if (sidebarBadge) sidebarBadge.innerText = `${pendingTotal} mới`;
+  if (pendingTabBadge) pendingTabBadge.innerText = pendingTotal;
+  if (approvedTabBadge) approvedTabBadge.innerText = approvedTotal;
+  if (returnedTabBadge) returnedTabBadge.innerText = returnedTotal;
+
+  document.querySelectorAll('#lostFoundTabNav [data-lf-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lfTab === currentLostFoundTab);
+  });
 
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   const areaVal = areaFilter ? areaFilter.value : 'all';
-  const approvalVal = approvalFilter ? approvalFilter.value : 'all';
 
   const filtered = lostFoundData.filter(item => {
+    const matchTab = currentLostFoundTab === 'pending'
+      ? item.approvalStatus === 'pending'
+      : currentLostFoundTab === 'approved'
+        ? (item.approvalStatus === 'approved' && !item.isReturned)
+        : item.isReturned;
     const matchArea = areaVal === 'all' || item.area === areaVal;
-    const matchApproval = approvalVal === 'all' || item.approvalStatus === approvalVal;
     const matchSearch = !query ||
       item.title.toLowerCase().includes(query) ||
       item.locationText.toLowerCase().includes(query) ||
       item.area.toLowerCase().includes(query) ||
-      item.description.toLowerCase().includes(query);
-    return matchArea && matchApproval && matchSearch;
+      item.description.toLowerCase().includes(query) ||
+      (item.authorName && item.authorName.toLowerCase().includes(query)) ||
+      (item.authorMssv && item.authorMssv.toLowerCase().includes(query));
+    return matchTab && matchArea && matchSearch;
   });
 
-  if (countBadge) {
-    countBadge.innerText = `${filtered.length} tin`;
-  }
-
   if (filtered.length === 0) {
+    const emptyMsg = currentLostFoundTab === 'pending'
+      ? 'Không có tin đồ thất lạc nào đang đợi duyệt.'
+      : currentLostFoundTab === 'approved'
+        ? 'Không có tin đã duyệt nào chưa trao trả.'
+        : 'Chưa có tin nào được đánh dấu đã trao trả.';
     grid.innerHTML = `
       <div class="col-12">
         <div class="text-center py-5 text-muted">
           <i class="bi bi-search-heart fs-3 d-block mb-2"></i>
-          Không tìm thấy tin đồ thất lạc nào phù hợp với bộ lọc.
+          ${emptyMsg}
         </div>
       </div>
     `;
@@ -4111,29 +4299,39 @@ function renderLostFoundGrid() {
     const typeBadge = item.type === 'found'
       ? '<span class="badge bg-success-subtle text-success">Nhặt được đồ</span>'
       : '<span class="badge bg-danger-subtle text-danger">Báo mất đồ</span>';
-    const approvalBadge = getModerationBadgeHtml(item.approvalStatus);
-    const returnedBadge = item.isReturned
-      ? '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Đã trao trả</span>'
-      : '';
-
+    const statusBadge = getLostFoundStatusBadgeHtml(item);
     const locPrefix = item.type === 'found' ? 'Khu vực:' : 'Rơi tại:';
 
     let actionBtns = '';
-    if (item.approvalStatus === 'pending') {
+    if (currentLostFoundTab === 'pending') {
       actionBtns = `
         <button type="button" class="btn btn-sm btn-primary-custom flex-grow-1" onclick="approveLostFoundItem('${item.id}')">
-          <i class="bi bi-check2-circle me-1"></i>Duyệt Tin
+          <i class="bi bi-check2-circle me-1"></i>Duyệt tin
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary" title="Xem chi tiết" onclick="openPostDetail('lost', '${item.id}')">
+          <i class="bi bi-eye me-1"></i>Chi tiết
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="deleteLostFoundItem('${item.id}')">
+          <i class="bi bi-trash"></i>
+        </button>
+      `;
+    } else if (currentLostFoundTab === 'approved') {
+      actionBtns = `
+        <button type="button" class="btn btn-sm btn-outline-success flex-grow-1" onclick="markLostFoundReturned('${item.id}')">
+          <i class="bi bi-check-lg me-1"></i>Đã trao trả
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary" title="Xem chi tiết" onclick="openPostDetail('lost', '${item.id}')">
+          <i class="bi bi-eye me-1"></i>Chi tiết
         </button>
         <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="deleteLostFoundItem('${item.id}')">
           <i class="bi bi-trash"></i>
         </button>
       `;
     } else {
-      const returnBtn = item.isReturned
-        ? `<button type="button" class="btn btn-sm btn-success-subtle text-success border border-success-subtle flex-grow-1" disabled><i class="bi bi-check-circle-fill me-1"></i>Đã trao trả</button>`
-        : `<button type="button" class="btn btn-sm btn-outline-success flex-grow-1" onclick="markLostFoundReturned('${item.id}')"><i class="bi bi-check-lg me-1"></i>Đã trao trả</button>`;
       actionBtns = `
-        ${returnBtn}
+        <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" title="Xem chi tiết" onclick="openPostDetail('lost', '${item.id}')">
+          <i class="bi bi-eye me-1"></i>Chi tiết
+        </button>
         <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa tin" onclick="deleteLostFoundItem('${item.id}')">
           <i class="bi bi-trash"></i>
         </button>
@@ -4143,19 +4341,19 @@ function renderLostFoundGrid() {
     return `
       <div class="col-md-6 col-xl-4">
         <div class="item-card h-100 d-flex flex-column">
-          <img src="${item.image}" alt="${item.title}" class="item-card-img">
+          <img src="${item.image}" alt="${item.title}" class="item-card-img" style="cursor: pointer;" onclick="openPostDetail('lost', '${item.id}')">
           <div class="item-card-body d-flex flex-column flex-grow-1">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2 flex-wrap">
               <div class="d-flex align-items-center gap-1 flex-wrap">
                 ${typeBadge}
-                ${approvalBadge}
-                ${returnedBadge}
+                ${statusBadge}
               </div>
               <small class="text-muted text-nowrap"><i class="bi bi-clock me-1"></i>${item.timeLabel}</small>
             </div>
-            <h6 class="fw-bold mb-1">${item.title}</h6>
-            <p class="text-muted small mb-2"><i class="bi bi-geo-alt-fill text-danger me-1"></i>${locPrefix} <strong>${item.locationText}</strong></p>
-            <p class="small text-secondary mb-3 flex-grow-1">${item.description}</p>
+            <h6 class="fw-bold mb-1" style="cursor: pointer;" onclick="openPostDetail('lost', '${item.id}')">${item.title}</h6>
+            <p class="text-muted small mb-1"><i class="bi bi-geo-alt-fill text-danger me-1"></i>${locPrefix} <strong>${item.locationText}</strong></p>
+            <p class="text-muted small mb-2"><i class="bi bi-person me-1"></i>${item.authorName} <span class="text-secondary">(${item.authorMssv})</span></p>
+            <p class="small text-secondary mb-3 flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${item.description}</p>
             <div class="d-flex gap-2 mt-auto">
               ${actionBtns}
             </div>
@@ -4168,41 +4366,50 @@ function renderLostFoundGrid() {
 
 function renderMarketGrid() {
   const grid = document.getElementById('marketGrid');
-  const countBadge = document.getElementById('marketCountBadge');
   const sidebarBadge = document.getElementById('marketSidebarBadge');
+  const pendingTabBadge = document.getElementById('mkPendingTabCount');
+  const approvedTabBadge = document.getElementById('mkApprovedTabCount');
   const searchInput = document.getElementById('marketSearchInput');
   const categoryFilter = document.getElementById('marketCategoryFilter');
-  const approvalFilter = document.getElementById('marketApprovalFilter');
   if (!grid) return;
 
-  if (sidebarBadge) {
-    sidebarBadge.innerText = `${marketData.length} tin`;
-  }
+  const pendingTotal = marketData.filter(i => i.approvalStatus === 'pending').length;
+  const approvedTotal = marketData.filter(i => i.approvalStatus === 'approved').length;
+
+  if (sidebarBadge) sidebarBadge.innerText = `${marketData.length} tin`;
+  if (pendingTabBadge) pendingTabBadge.innerText = pendingTotal;
+  if (approvedTabBadge) approvedTabBadge.innerText = approvedTotal;
+
+  document.querySelectorAll('#marketTabNav [data-mk-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mkTab === currentMarketTab);
+  });
 
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   const catVal = categoryFilter ? categoryFilter.value : 'all';
-  const approvalVal = approvalFilter ? approvalFilter.value : 'all';
 
   const filtered = marketData.filter(item => {
+    const matchTab = currentMarketTab === 'pending'
+      ? item.approvalStatus === 'pending'
+      : item.approvalStatus === 'approved';
     const matchCat = catVal === 'all' || item.category === catVal;
-    const matchApproval = approvalVal === 'all' || item.approvalStatus === approvalVal;
     const matchSearch = !query ||
       item.title.toLowerCase().includes(query) ||
       item.seller.toLowerCase().includes(query) ||
+      (item.authorName && item.authorName.toLowerCase().includes(query)) ||
+      (item.authorMssv && item.authorMssv.toLowerCase().includes(query)) ||
       item.category.toLowerCase().includes(query);
-    return matchCat && matchApproval && matchSearch;
+    return matchTab && matchCat && matchSearch;
   });
 
-  if (countBadge) {
-    countBadge.innerText = `${filtered.length} bài`;
-  }
-
   if (filtered.length === 0) {
+    const emptyMsg = currentMarketTab === 'pending'
+      ? 'Không có bài đăng chợ sinh viên nào đang đợi duyệt.'
+      : 'Không có bài đăng đã duyệt nào phù hợp với bộ lọc.';
     grid.innerHTML = `
       <div class="col-12">
         <div class="text-center py-5 text-muted">
           <i class="bi bi-shop fs-3 d-block mb-2"></i>
-          Không tìm thấy bài đăng chợ sinh viên nào phù hợp với bộ lọc.
+          ${emptyMsg}
         </div>
       </div>
     `;
@@ -4211,24 +4418,27 @@ function renderMarketGrid() {
 
   grid.innerHTML = filtered.map(item => {
     const catBadge = getMarketCategoryBadgeHtml(item.category);
-    const approvalBadge = getModerationBadgeHtml(item.approvalStatus);
+    const approvalBadge = getMarketStatusBadgeHtml(item.approvalStatus);
     const oldPriceHtml = item.oldPriceText
       ? ` <span class="text-muted text-decoration-line-through small fw-normal">${item.oldPriceText}</span>`
       : '';
 
-    const footerActions = item.approvalStatus === 'pending'
+    const footerActions = currentMarketTab === 'pending'
       ? `
         <button type="button" class="btn btn-sm btn-primary-custom flex-grow-1" onclick="approveMarketItem('${item.id}')">
           <i class="bi bi-check2-circle me-1"></i>Duyệt bài
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary" title="Xem chi tiết" onclick="openPostDetail('market', '${item.id}')">
+          <i class="bi bi-eye"></i>
         </button>
         <button type="button" class="btn btn-sm btn-outline-danger" title="Gỡ bài" onclick="deleteMarketItem('${item.id}')">
           <i class="bi bi-trash"></i>
         </button>
       `
       : `
-        <span class="badge bg-success-subtle text-success border border-success-subtle flex-grow-1 py-2 d-flex align-items-center justify-content-center">
-          <i class="bi bi-check-circle-fill me-1"></i>Đã duyệt
-        </span>
+        <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" onclick="openPostDetail('market', '${item.id}')">
+          <i class="bi bi-eye me-1"></i>Chi tiết
+        </button>
         <button type="button" class="btn btn-sm btn-outline-danger" title="Gỡ bài" onclick="deleteMarketItem('${item.id}')">
           <i class="bi bi-trash"></i>
         </button>
@@ -4237,15 +4447,15 @@ function renderMarketGrid() {
     return `
       <div class="col-md-6 col-xl-3">
         <div class="item-card h-100 d-flex flex-column">
-          <img src="${item.image}" alt="${item.title}" class="item-card-img">
+          <img src="${item.image}" alt="${item.title}" class="item-card-img" style="cursor: pointer;" onclick="openPostDetail('market', '${item.id}')">
           <div class="item-card-body d-flex flex-column flex-grow-1">
             <div class="d-flex justify-content-between align-items-center gap-1 mb-2 flex-wrap">
               ${catBadge}
               ${approvalBadge}
             </div>
-            <h6 class="fw-bold mb-1 text-truncate" title="${item.title}">${item.title}</h6>
+            <h6 class="fw-bold mb-1 text-truncate" style="cursor: pointer;" title="${item.title}" onclick="openPostDetail('market', '${item.id}')">${item.title}</h6>
             <div class="text-danger fw-bold fs-6 mb-1">${item.priceText}${oldPriceHtml}</div>
-            <div class="small text-muted mb-3 flex-grow-1"><i class="bi bi-person me-1"></i>Người bán: <strong>${item.seller}</strong></div>
+            <div class="small text-muted mb-3 flex-grow-1"><i class="bi bi-person me-1"></i>${item.authorName} <span class="text-secondary">(${item.authorMssv})</span></div>
             <div class="d-flex gap-1 mt-auto">
               ${footerActions}
             </div>
@@ -4256,26 +4466,136 @@ function renderMarketGrid() {
   }).join('');
 }
 
+function populatePostDetailModal() {
+  if (!currentPostDetailContext) return;
+  const { type, id } = currentPostDetailContext;
+  const item = type === 'lost'
+    ? lostFoundData.find(x => x.id === id)
+    : marketData.find(x => x.id === id);
+  if (!item) return;
+
+  const modalTitle = document.getElementById('postDetailModalTitle');
+  const modalSubtitle = document.getElementById('postDetailModalSubtitle');
+  const imgEl = document.getElementById('postDetailImg');
+  const catBadgeEl = document.getElementById('postDetailCategoryBadge');
+  const statusBadgeEl = document.getElementById('postDetailStatusBadge');
+  const titleEl = document.getElementById('postDetailTitle');
+  const priceRowEl = document.getElementById('postDetailPriceRow');
+  const metaRowEl = document.getElementById('postDetailMetaRow');
+  const descEl = document.getElementById('postDetailDesc');
+  const authorInitEl = document.getElementById('postDetailAuthorInitials');
+  const authorNameEl = document.getElementById('postDetailAuthorName');
+  const authorMssvEl = document.getElementById('postDetailAuthorMssv');
+  const actionsEl = document.getElementById('postDetailActions');
+
+  if (imgEl) {
+    imgEl.src = item.image;
+    imgEl.alt = item.title;
+  }
+  if (titleEl) titleEl.innerText = item.title;
+  if (descEl) descEl.innerText = item.description || 'Không có mô tả chi tiết.';
+  if (authorInitEl) authorInitEl.innerText = getUserInitials(item.authorName || 'SV');
+  if (authorNameEl) authorNameEl.innerText = item.authorName || item.seller || '—';
+  if (authorMssvEl) authorMssvEl.innerText = item.authorMssv || '—';
+
+  if (type === 'lost') {
+    if (modalTitle) modalTitle.innerText = 'Chi tiết tin Đồ thất lạc';
+    if (modalSubtitle) modalSubtitle.innerText = 'Thông tin bài đăng Tìm đồ thất lạc / Nhặt được đồ';
+    if (catBadgeEl) {
+      catBadgeEl.innerHTML = item.type === 'found'
+        ? '<span class="badge bg-success-subtle text-success">Nhặt được đồ</span>'
+        : '<span class="badge bg-danger-subtle text-danger">Báo mất đồ</span>';
+    }
+    if (statusBadgeEl) statusBadgeEl.innerHTML = getLostFoundStatusBadgeHtml(item);
+    if (priceRowEl) priceRowEl.classList.add('d-none');
+    if (metaRowEl) {
+      const locPrefix = item.type === 'found' ? 'Khu vực:' : 'Rơi tại:';
+      metaRowEl.innerHTML = `
+        <span class="me-3"><i class="bi bi-geo-alt-fill text-danger me-1"></i>${locPrefix} <strong>${item.locationText}</strong></span>
+        <span><i class="bi bi-clock me-1"></i>${item.timeLabel}</span>
+      `;
+    }
+    if (actionsEl) {
+      let btns = '';
+      if (item.approvalStatus === 'pending') {
+        btns += `<button type="button" class="btn btn-primary-custom px-3 fw-semibold" onclick="approveLostFoundItem('${item.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt tin</button>`;
+      } else if (!item.isReturned) {
+        btns += `<button type="button" class="btn btn-success px-3 fw-semibold" onclick="markLostFoundReturned('${item.id}')"><i class="bi bi-check-lg me-1"></i>Đánh dấu đã trao trả</button>`;
+      }
+      btns += `<button type="button" class="btn btn-outline-danger px-3 fw-semibold" onclick="deleteLostFoundItem('${item.id}')"><i class="bi bi-trash me-1"></i>Xóa tin</button>`;
+      actionsEl.innerHTML = btns;
+    }
+  } else {
+    if (modalTitle) modalTitle.innerText = 'Chi tiết bài Chợ sinh viên';
+    if (modalSubtitle) modalSubtitle.innerText = 'Thông tin bài đăng thanh lý đồ dùng, giáo trình';
+    if (catBadgeEl) catBadgeEl.innerHTML = getMarketCategoryBadgeHtml(item.category);
+    if (statusBadgeEl) statusBadgeEl.innerHTML = getMarketStatusBadgeHtml(item.approvalStatus);
+    if (priceRowEl) {
+      const oldPriceHtml = item.oldPriceText
+        ? ` <span class="text-muted text-decoration-line-through small fw-normal ms-1">${item.oldPriceText}</span>`
+        : '';
+      priceRowEl.classList.remove('d-none');
+      priceRowEl.innerHTML = `<span class="text-danger fw-bold fs-5">${item.priceText}</span>${oldPriceHtml}`;
+    }
+    if (metaRowEl) {
+      metaRowEl.innerHTML = `<span><i class="bi bi-tag me-1"></i>Danh mục: <strong>${item.category}</strong></span>`;
+    }
+    if (actionsEl) {
+      let btns = '';
+      if (item.approvalStatus === 'pending') {
+        btns += `<button type="button" class="btn btn-primary-custom px-3 fw-semibold" onclick="approveMarketItem('${item.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt bài</button>`;
+      }
+      btns += `<button type="button" class="btn btn-outline-danger px-3 fw-semibold" onclick="deleteMarketItem('${item.id}')"><i class="bi bi-trash me-1"></i>Gỡ bài</button>`;
+      actionsEl.innerHTML = btns;
+    }
+  }
+}
+
+window.openPostDetail = function(type, id) {
+  const modalEl = document.getElementById('postDetailModal');
+  if (!modalEl) return;
+  currentPostDetailContext = { type, id };
+  populatePostDetailModal();
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+function closePostDetailModalIfMatch(type, id) {
+  if (currentPostDetailContext && currentPostDetailContext.type === type && currentPostDetailContext.id === id) {
+    currentPostDetailContext = null;
+    const modalEl = document.getElementById('postDetailModal');
+    const bsModal = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
+    if (bsModal) bsModal.hide();
+  }
+}
+
 window.approveLostFoundItem = function(id) {
   const item = lostFoundData.find(x => x.id === id);
   if (!item) return;
   item.approvalStatus = 'approved';
   renderLostFoundGrid();
+  if (currentPostDetailContext && currentPostDetailContext.type === 'lost' && currentPostDetailContext.id === id) {
+    populatePostDetailModal();
+  }
   showToast(`Đã duyệt tin "${item.title}"!`);
 };
 
 window.markLostFoundReturned = function(id) {
   const item = lostFoundData.find(x => x.id === id);
   if (!item) return;
+  item.approvalStatus = 'approved';
   item.isReturned = true;
   renderLostFoundGrid();
-  showToast(`Đã đánh dấu "${item.title}" là đã trao trả!`);
+  if (currentPostDetailContext && currentPostDetailContext.type === 'lost' && currentPostDetailContext.id === id) {
+    populatePostDetailModal();
+  }
+  showToast(`Đã chuyển "${item.title}" sang mục Đã trao trả!`);
 };
 
 window.deleteLostFoundItem = function(id) {
   const item = lostFoundData.find(x => x.id === id);
   if (!item) return;
   lostFoundData = lostFoundData.filter(x => x.id !== id);
+  closePostDetailModalIfMatch('lost', id);
   renderLostFoundGrid();
   showToast(`Đã xóa tin "${item.title}"!`);
 };
@@ -4285,6 +4605,9 @@ window.approveMarketItem = function(id) {
   if (!item) return;
   item.approvalStatus = 'approved';
   renderMarketGrid();
+  if (currentPostDetailContext && currentPostDetailContext.type === 'market' && currentPostDetailContext.id === id) {
+    populatePostDetailModal();
+  }
   showToast(`Đã duyệt bài "${item.title}"!`);
 };
 
@@ -4292,26 +4615,41 @@ window.deleteMarketItem = function(id) {
   const item = marketData.find(x => x.id === id);
   if (!item) return;
   marketData = marketData.filter(x => x.id !== id);
+  closePostDetailModalIfMatch('market', id);
   renderMarketGrid();
   showToast(`Đã gỡ bài "${item.title}"!`);
 };
 
 function initLostFoundAndMarket() {
+  document.querySelectorAll('#lostFoundTabNav [data-lf-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.lfTab;
+      if (next && next !== currentLostFoundTab) {
+        currentLostFoundTab = next;
+        renderLostFoundGrid();
+      }
+    });
+  });
+
+  document.querySelectorAll('#marketTabNav [data-mk-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.mkTab;
+      if (next && next !== currentMarketTab) {
+        currentMarketTab = next;
+        renderMarketGrid();
+      }
+    });
+  });
+
   const lfSearch = document.getElementById('lostFoundSearchInput');
   const lfArea = document.getElementById('lostFoundAreaFilter');
-  const lfApproval = document.getElementById('lostFoundApprovalFilter');
-
   if (lfSearch) lfSearch.addEventListener('input', renderLostFoundGrid);
   if (lfArea) lfArea.addEventListener('change', renderLostFoundGrid);
-  if (lfApproval) lfApproval.addEventListener('change', renderLostFoundGrid);
 
   const mkSearch = document.getElementById('marketSearchInput');
   const mkCategory = document.getElementById('marketCategoryFilter');
-  const mkApproval = document.getElementById('marketApprovalFilter');
-
   if (mkSearch) mkSearch.addEventListener('input', renderMarketGrid);
   if (mkCategory) mkCategory.addEventListener('change', renderMarketGrid);
-  if (mkApproval) mkApproval.addEventListener('change', renderMarketGrid);
 
   renderLostFoundGrid();
   renderMarketGrid();
