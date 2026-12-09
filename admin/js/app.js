@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCourseClassesManager();
   initLostFoundAndMarket();
   initNotifications();
+  initTrainingManagementModules();
 });
 
 // =========================================================================
@@ -23,7 +24,10 @@ function initNavigation() {
 
   const titleMap = {
     'section-dashboard': 'Tổng quan hệ thống',
-    'section-users': 'Quản lý người dùng & Sinh viên',
+    'section-students': 'Quản lý Sinh viên',
+    'section-teachers': 'Quản lý Giảng viên',
+    'section-departments': 'Quản lý Khoa / Viện đào tạo',
+    'section-courses-classes': 'Quản lý Môn học & Lớp học phần',
     'section-schedules': 'Quản lý Lịch học & Lịch thi',
     'section-attendance': 'Quản lý Điểm danh & Tạo mã QR',
     'section-lost-found': 'Quản lý Tin tìm đồ thất lạc',
@@ -1333,8 +1337,9 @@ let usersData = [
   },
   {
     id: 'USR_006',
-    code: 'TK00012',
+    code: 'GV00012',
     name: 'PGS.TS. Nguyễn Văn B',
+    degree: 'PGS.TS.',
     phone: '0908 666 999',
     email: 'truongkhoa.cntt@school.edu.vn',
     role: 'DEAN',
@@ -1342,6 +1347,45 @@ let usersData = [
     dept: 'Khoa Công Nghệ Thông Tin',
     status: 'active',
     avatarBg: 'bg-dark text-white'
+  },
+  {
+    id: 'USR_017',
+    code: 'GV00210',
+    name: 'ThS. Nguyễn Văn C',
+    degree: 'ThS.',
+    phone: '0905 210 310',
+    email: 'nguyenvanc@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-warning text-dark'
+  },
+  {
+    id: 'USR_018',
+    code: 'GV00215',
+    name: 'TS. Nguyễn Văn D',
+    degree: 'TS.',
+    phone: '0905 215 315',
+    email: 'nguyenvand@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-warning text-dark'
+  },
+  {
+    id: 'USR_019',
+    code: 'GV00220',
+    name: 'TS. Nguyễn Văn E',
+    degree: 'TS.',
+    phone: '0905 220 320',
+    email: 'nguyenvane@school.edu.vn',
+    role: 'TEACHER',
+    studentClass: '',
+    dept: 'Khoa Công Nghệ Thông Tin',
+    status: 'active',
+    avatarBg: 'bg-warning text-dark'
   },
   {
     id: 'USR_007',
@@ -1405,8 +1449,9 @@ let usersData = [
   },
   {
     id: 'USR_012',
-    code: 'TK00019',
+    code: 'GV00019',
     name: 'TS. Phạm Hoàng Long',
+    degree: 'TS.',
     phone: '0902 888 777',
     email: 'truongkhoa.kt@school.edu.vn',
     role: 'DEAN',
@@ -1563,6 +1608,10 @@ window.goToUserPage = function(page) {
 };
 
 function renderUsersTable() {
+  if (typeof renderStudentsSection === "function") renderStudentsSection();
+  if (typeof renderTeachersSection === "function") renderTeachersSection();
+  if (typeof renderDepartmentsTable === "function") renderDepartmentsTable();
+  if (typeof updateDashboardKPIs === "function") updateDashboardKPIs();
   const tbody = document.getElementById('userTableBody');
   const countBadge = document.getElementById('userCountBadge');
   const pendingBadge = document.getElementById('pendingUsersBadge');
@@ -1709,6 +1758,16 @@ function populateUserDetailModal(u) {
   if (codeEl) codeEl.innerText = u.code;
   if (phoneEl) phoneEl.innerText = u.phone || '—';
   if (emailEl) emailEl.innerText = u.email;
+  const degreeRowEl = document.getElementById('detailUserDegreeRow');
+  const degreeTextEl = document.getElementById('detailUserDegreeText');
+  if (degreeRowEl && degreeTextEl) {
+    if (u.role === 'TEACHER' || u.role === 'DEAN') {
+      degreeRowEl.classList.remove('d-none');
+      degreeTextEl.innerText = u.degree || extractTeacherDegree(u.name);
+    } else {
+      degreeRowEl.classList.add('d-none');
+    }
+  }
   if (roleTextEl) roleTextEl.innerHTML = getUserRoleLabel(u.role);
   if (classEl) {
     classEl.innerText = u.role === 'STUDENT' ? (u.studentClass || 'Chưa cập nhật') : 'Không áp dụng';
@@ -1824,14 +1883,29 @@ window.toggleUserLock = function(id) {
     reverseButtons: true
   }).then((result) => {
     if (result.isConfirmed) {
-      user.status = isLocked ? 'active' : 'locked';
+      const nextStatus = isLocked ? 'active' : 'locked';
+      user.status = nextStatus;
+      let extraMsg = '';
+      if (nextStatus === 'locked' && user.role === 'DEAN') {
+        user.role = 'TEACHER';
+        if (typeof departmentsData !== 'undefined') {
+          departmentsData.forEach(d => {
+            if (d.name === user.dept && d.headTeacher === user.name) {
+              d.headTeacher = '';
+            }
+          });
+        }
+        extraMsg = ' và đã thôi giữ chức vụ Trưởng khoa.';
+      }
       renderUsersTable();
       if (currentDetailUserId === id) {
         populateUserDetailModal(user);
       }
       getSwalBootstrap().fire({
         title: isLocked ? "Đã mở khóa!" : "Đã khóa tài khoản!",
-        text: isLocked ? `Tài khoản "${user.name}" đã hoạt động trở lại.` : `Tài khoản "${user.name}" đã bị tạm khóa.`,
+        text: isLocked
+          ? `Tài khoản "${user.name}" đã hoạt động trở lại.`
+          : `Tài khoản "${user.name}" đã bị tạm khóa${extraMsg}`,
         icon: "success"
       });
     }
@@ -4448,8 +4522,10 @@ function renderLostFoundGrid() {
   if (sidebarBadge) sidebarBadge.innerText = `${pendingTotal} mới`;
   if (pendingTabBadge) pendingTabBadge.innerText = pendingTotal;
   if (approvedTabBadge) approvedTabBadge.innerText = approvedTotal;
+  if (typeof updateDashboardKPIs === 'function') updateDashboardKPIs();
   if (returnedTabBadge) returnedTabBadge.innerText = returnedTotal;
   if (typeof updateLostFoundChart === 'function') updateLostFoundChart();
+  if (typeof updateDashboardKPIs === 'function') updateDashboardKPIs();
 
   document.querySelectorAll('#lostFoundTabNav [data-lf-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.lfTab === currentLostFoundTab);
@@ -4860,13 +4936,12 @@ let editingCourseClassId = null;
 let ccTempSelectedMssvs = new Set();
 
 function getSystemTeachersList() {
-  const fromUsers = typeof usersData !== 'undefined'
-    ? usersData.filter(u => u.role === 'TEACHER' && u.status === 'active').map(u => u.name)
-    : [];
-  const fromMock = typeof MOCK_DATA !== 'undefined' && MOCK_DATA.teachers
-    ? Object.values(MOCK_DATA.teachers).flat()
-    : [];
-  return [...new Set([...fromUsers, ...fromMock])].filter(Boolean);
+  if (typeof usersData === 'undefined') return [];
+  return [...new Set(
+    usersData
+      .filter(u => (u.role === 'TEACHER' || u.role === 'DEAN') && u.status === 'active')
+      .map(u => u.name)
+  )].filter(Boolean);
 }
 
 function renderCourseClassesTable() {
@@ -4878,6 +4953,7 @@ function renderCourseClassesTable() {
   if (countBadge) {
     countBadge.innerText = courseClassesData.length;
   }
+  if (typeof updateDashboardKPIs === 'function') updateDashboardKPIs();
 
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   const filtered = courseClassesData.filter(cc => {
@@ -4931,18 +5007,25 @@ function renderCourseClassesTable() {
 
 function syncUsersStudentsToAttendancePool() {
   if (typeof usersData === 'undefined') return;
-  const existingMssvs = new Set(attendanceStudents.map(s => s.mssv));
+  const byMssv = new Map(attendanceStudents.map(s => [s.mssv, s]));
   usersData.forEach(u => {
-    if (u.role === 'STUDENT' && u.status === 'active' && u.code && !existingMssvs.has(u.code)) {
-      existingMssvs.add(u.code);
-      attendanceStudents.push({
-        stt: attendanceStudents.length + 1,
-        mssv: u.code,
-        name: u.name,
-        dob: '15/08/2003',
-        className: u.studentClass || 'D21-CNTT01',
-        records: {}
-      });
+    if (u.role === 'STUDENT' && u.status === 'active' && u.code) {
+      const existing = byMssv.get(u.code);
+      if (existing) {
+        existing.name = u.name;
+        if (u.studentClass) existing.className = u.studentClass;
+      } else {
+        const entry = {
+          stt: attendanceStudents.length + 1,
+          mssv: u.code,
+          name: u.name,
+          dob: '15/08/2003',
+          className: u.studentClass || 'D21-CNTT01',
+          records: {}
+        };
+        attendanceStudents.push(entry);
+        byMssv.set(u.code, entry);
+      }
     }
   });
 }
@@ -5046,6 +5129,15 @@ function prepareCourseClassModal(cc = null) {
   const checklistEl = document.getElementById('ccStudentChecklist');
   if (checklistEl) checklistEl.classList.remove('border-danger');
 
+  if (deptEl && typeof departmentsData !== 'undefined') {
+    deptEl.innerHTML = departmentsData.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+  }
+
+  if (courseEl && typeof subjectsData !== 'undefined') {
+    courseEl.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
+      subjectsData.map(sb => `<option value="${sb.name}">${sb.code} — ${sb.name}</option>`).join('');
+  }
+
   if (teacherEl) {
     const teachers = getSystemTeachersList();
     teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
@@ -5064,8 +5156,13 @@ function prepareCourseClassModal(cc = null) {
     editingCourseClassId = cc.id;
     if (titleEl) titleEl.innerText = `Chỉnh sửa Lớp học phần (${cc.code})`;
     if (codeEl) codeEl.value = cc.code;
-    if (courseEl) courseEl.value = cc.course;
     if (deptEl) deptEl.value = cc.dept;
+    if (courseEl) {
+      if (cc.course && !Array.from(courseEl.options).some(o => o.value === cc.course)) {
+        courseEl.add(new Option(cc.course, cc.course));
+      }
+      courseEl.value = cc.course;
+    }
     if (teacherEl) teacherEl.value = cc.teacher;
     if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Thay Đổi';
     ccTempSelectedMssvs = new Set(cc.studentMssvs || []);
@@ -5395,10 +5492,10 @@ let notificationsData = [
   },
   {
     id: 'NTF_004',
-    title: 'Có 4 tài khoản mới đăng ký đang chờ quản trị viên phê duyệt',
+    title: 'Có tài khoản sinh viên mới đăng ký đang chờ phê duyệt',
     time: '1 giờ trước',
     icon: 'bi-person-check-fill text-warning',
-    targetSection: 'section-users',
+    targetSection: 'section-students',
     subTab: 'pending',
     read: false
   }
@@ -5448,10 +5545,10 @@ window.handleNotificationClick = function(id) {
   const navLink = document.querySelector(`.nav-link-custom[data-target="${ntf.targetSection}"]`);
   if (navLink) navLink.click();
 
-  if (ntf.targetSection === 'section-users' && ntf.subTab === 'pending') {
-    currentUserTab = 'pending';
-    currentUserPage = 1;
-    renderUsersTable();
+  if (ntf.targetSection === 'section-students' && ntf.subTab === 'pending') {
+    currentStudentTab = 'pending';
+    currentStudentPage = 1;
+    renderStudentsSection();
   } else if (ntf.targetSection === 'section-lost-found' && ntf.subTab === 'pending') {
     currentLostFoundTab = 'pending';
     renderLostFoundGrid();
@@ -5479,4 +5576,960 @@ function initNotifications() {
     });
   }
   renderNotifications();
+}
+
+
+// =========================================================================
+// 13. Training Management: Students, Teachers, Departments, Subjects & KPIs
+// =========================================================================
+let departmentsData = [
+  { id: 'cntt', code: 'CNTT', name: 'Khoa Công Nghệ Thông Tin', headTeacher: 'PGS.TS. Nguyễn Văn B', status: 'active' },
+  { id: 'kt',   code: 'KTQT', name: 'Khoa Kinh Tế & Quản Trị',  headTeacher: 'TS. Phạm Hoàng Long',  status: 'active' },
+  { id: 'nn',   code: 'NN',   name: 'Khoa Ngoại Ngữ',           headTeacher: 'TS. Lê Thị Thu Hà',    status: 'active' }
+];
+
+let subjectsData = [
+  { id: 'SUBJ_001', code: 'INT1401', name: 'Thực hành lập trình di động',          credits: 3, dept: 'Khoa Công Nghệ Thông Tin' },
+  { id: 'SUBJ_002', code: 'INT1402', name: 'Lập trình Java nâng cao (Spring Boot)', credits: 3, dept: 'Khoa Công Nghệ Thông Tin' },
+  { id: 'SUBJ_003', code: 'INT1403', name: 'Kiến trúc & Thiết kế Phần mềm',         credits: 3, dept: 'Khoa Công Nghệ Thông Tin' },
+  { id: 'SUBJ_004', code: 'INT1101', name: 'Nhập môn lập trình',                   credits: 3, dept: 'Khoa Công Nghệ Thông Tin' },
+  { id: 'SUBJ_005', code: 'INT1205', name: 'Cấu trúc dữ liệu & Giải thuật',        credits: 4, dept: 'Khoa Công Nghệ Thông Tin' },
+  { id: 'SUBJ_006', code: 'ECO2101', name: 'Kinh tế vi mô',                        credits: 3, dept: 'Khoa Kinh Tế & Quản Trị' },
+  { id: 'SUBJ_007', code: 'ENG1102', name: 'Tiếng Anh chuyên ngành CNTT',          credits: 2, dept: 'Khoa Ngoại Ngữ' }
+];
+
+let currentStudentTab = 'main';
+let currentStudentPage = 1;
+let currentStudentPageSize = 5;
+let editingStudentId = null;
+
+let currentTeacherTab = 'main';
+let currentTeacherPage = 1;
+let currentTeacherPageSize = 5;
+let editingTeacherId = null;
+
+let editingDepartmentId = null;
+let editingSubjectId = null;
+let currentCoursesClassesTab = 'subjects';
+
+function extractTeacherDegree(name) {
+  const m = (name || '').match(/^(GS\.TS\.|PGS\.TS\.|TS\.|ThS\.|CN\.)/);
+  return m ? m[1] : 'ThS.';
+}
+
+function getDepartmentOptionsHTML(selectedName = '', includeAll = false, allLabel = 'Tất cả Khoa / Viện') {
+  let html = includeAll ? `<option value="all">${allLabel}</option>` : '';
+  html += departmentsData.map(d => `<option value="${d.name}" ${d.name === selectedName ? 'selected' : ''}>${d.name}</option>`).join('');
+  return html;
+}
+
+function syncMockDataWithDepartmentsAndSubjects() {
+  if (typeof MOCK_DATA === 'undefined') return;
+  MOCK_DATA.departments = departmentsData.map(d => ({ id: d.id, name: d.name }));
+  departmentsData.forEach(d => {
+    const deptSubjects = subjectsData.filter(s => s.dept === d.name).map(s => s.name);
+    MOCK_DATA.courses[d.id] = deptSubjects.length > 0 ? deptSubjects : (MOCK_DATA.courses[d.id] || []);
+
+    const deptTeachers = usersData
+      .filter(u => (u.role === 'TEACHER' || u.role === 'DEAN') && u.status === 'active' && u.dept === d.name)
+      .map(u => u.name);
+    MOCK_DATA.teachers[d.id] = [...new Set(deptTeachers)];
+
+    const deptSections = courseClassesData.filter(cc => cc.dept === d.name).map(cc => cc.code);
+    MOCK_DATA.classSections[d.id] = [...new Set([...deptSections, ...(MOCK_DATA.classSections[d.id] || [])])];
+  });
+
+  // Refresh department filter dropdowns across sections
+  const stuDeptF = document.getElementById('studentDeptFilter');
+  const tchDeptF = document.getElementById('teacherDeptFilter');
+  const subjDeptF = document.getElementById('subjectDeptFilter');
+  if (stuDeptF) {
+    const cur = stuDeptF.value || 'all';
+    stuDeptF.innerHTML = getDepartmentOptionsHTML(cur, true, 'Tất cả Khoa / Viện');
+    if (Array.from(stuDeptF.options).some(o => o.value === cur)) stuDeptF.value = cur;
+  }
+  if (tchDeptF) {
+    const cur = tchDeptF.value || 'all';
+    tchDeptF.innerHTML = getDepartmentOptionsHTML(cur, true, 'Tất cả Khoa trực thuộc');
+    if (Array.from(tchDeptF.options).some(o => o.value === cur)) tchDeptF.value = cur;
+  }
+  if (subjDeptF) {
+    const cur = subjDeptF.value || 'all';
+    subjDeptF.innerHTML = getDepartmentOptionsHTML(cur, true, 'Tất cả Khoa phụ trách');
+    if (Array.from(subjDeptF.options).some(o => o.value === cur)) subjDeptF.value = cur;
+  }
+}
+
+function updateDashboardKPIs() {
+  const students = usersData.filter(u => u.role === 'STUDENT');
+  const activeStudents = students.filter(u => u.status === 'active').length;
+  const pendingStudents = students.filter(u => u.status === 'pending').length;
+  const teachers = usersData.filter(u => u.role === 'TEACHER' || u.role === 'DEAN');
+  const pendingTeachers = teachers.filter(u => u.status === 'pending').length;
+  const pendingLost = typeof lostFoundData !== 'undefined' ? lostFoundData.filter(i => i.approvalStatus === 'pending').length : 0;
+  const pendingMarket = typeof marketData !== 'undefined' ? marketData.filter(i => i.approvalStatus === 'pending').length : 0;
+
+  const kpiStu = document.getElementById('kpiTotalStudents');
+  const kpiStuSub = document.getElementById('kpiStudentsSub');
+  const kpiTch = document.getElementById('kpiTotalTeachers');
+  const kpiTchSub = document.getElementById('kpiTeachersSub');
+  const kpiCc = document.getElementById('kpiTotalCourseClasses');
+  const kpiCcSub = document.getElementById('kpiCourseClassesSub');
+  const kpiPend = document.getElementById('kpiPendingModeration');
+  const kpiPendSub = document.getElementById('kpiPendingModerationSub');
+
+  if (kpiStu) kpiStu.innerText = students.length;
+  if (kpiStuSub) kpiStuSub.innerText = `Đang hoạt động: ${activeStudents} • Chờ duyệt: ${pendingStudents}`;
+  if (kpiTch) kpiTch.innerText = teachers.length;
+  if (kpiTchSub) kpiTchSub.innerText = `Thuộc ${departmentsData.length} Khoa / Viện`;
+  if (kpiCc) kpiCc.innerText = courseClassesData.length;
+  if (kpiCcSub) kpiCcSub.innerText = `${subjectsData.length} môn học đang mở`;
+  if (kpiPend) kpiPend.innerText = pendingLost + pendingMarket + pendingStudents + pendingTeachers;
+  if (kpiPendSub) kpiPendSub.innerText = `${pendingLost} Đồ thất lạc • ${pendingMarket} Chợ SV • ${pendingStudents + pendingTeachers} TK`;
+}
+
+function renderPaginationControlsHTML(currentPage, totalPages, fnName) {
+  if (totalPages <= 1) {
+    return `
+      <li class="page-item disabled"><span class="page-link">Trang trước</span></li>
+      <li class="page-item active"><span class="page-link">1</span></li>
+      <li class="page-item disabled"><span class="page-link">Trang sau</span></li>
+    `;
+  }
+  let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button type="button" class="page-link" onclick="${fnName}(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Trang trước</button></li>`;
+  for (let p = 1; p <= totalPages; p++) {
+    html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><button type="button" class="page-link" onclick="${fnName}(${p})">${p}</button></li>`;
+  }
+  html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button type="button" class="page-link" onclick="${fnName}(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Trang sau</button></li>`;
+  return html;
+}
+
+// ---------------- STUDENTS ----------------
+window.goToStudentPage = function(p) { currentStudentPage = p; renderStudentsSection(); };
+
+function renderStudentsSection() {
+  const tbody = document.getElementById('studentTableBody');
+  if (!tbody) return;
+
+  const isPending = currentStudentTab === 'pending';
+  const studentsAll = usersData.filter(u => u.role === 'STUDENT');
+  const pendingCount = studentsAll.filter(u => u.status === 'pending').length;
+
+  const sidebarBadge = document.getElementById('studentsSidebarBadge');
+  if (sidebarBadge) {
+    sidebarBadge.innerText = pendingCount;
+    sidebarBadge.classList.toggle('d-none', pendingCount === 0);
+  }
+  const tabBadge = document.getElementById('pendingStudentsTabBadge');
+  if (tabBadge) tabBadge.innerText = pendingCount;
+
+  document.querySelectorAll('#studentTabNav [data-stu-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.stuTab === currentStudentTab);
+  });
+
+  const statusFilter = document.getElementById('studentStatusFilter');
+  if (statusFilter) statusFilter.classList.toggle('d-none', isPending);
+
+  const query = (document.getElementById('studentSearchInput')?.value || '').trim().toLowerCase();
+  const deptVal = document.getElementById('studentDeptFilter')?.value || 'all';
+  const statusVal = statusFilter?.value || 'all';
+
+  const filtered = studentsAll.filter(u => {
+    const matchTab = isPending ? u.status === 'pending' : (u.status === 'active' || u.status === 'locked');
+    const matchDept = deptVal === 'all' || u.dept === deptVal;
+    const matchStatus = isPending || statusVal === 'all' || u.status === statusVal;
+    const matchQuery = !query ||
+      u.name.toLowerCase().includes(query) ||
+      u.code.toLowerCase().includes(query) ||
+      u.email.toLowerCase().includes(query) ||
+      (u.studentClass && u.studentClass.toLowerCase().includes(query));
+    return matchTab && matchDept && matchStatus && matchQuery;
+  });
+
+  const countBadge = document.getElementById('studentCountBadge');
+  if (countBadge) countBadge.innerText = isPending ? `${filtered.length} chờ duyệt` : `${filtered.length} sinh viên`;
+
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / currentStudentPageSize));
+  if (currentStudentPage > totalPages) currentStudentPage = totalPages;
+  if (currentStudentPage < 1) currentStudentPage = 1;
+
+  const startIdx = (currentStudentPage - 1) * currentStudentPageSize;
+  const endIdx = Math.min(startIdx + currentStudentPageSize, totalItems);
+  const pageItems = filtered.slice(startIdx, endIdx);
+
+  const infoEl = document.getElementById('studentPaginationInfo');
+  if (infoEl) {
+    infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 sinh viên' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} sinh viên`;
+  }
+  const pgEl = document.getElementById('studentPaginationControls');
+  if (pgEl) pgEl.innerHTML = renderPaginationControlsHTML(currentStudentPage, totalPages, 'goToStudentPage');
+
+  if (totalItems === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-people fs-3 d-block mb-2"></i>Không có sinh viên nào phù hợp.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = pageItems.map(u => {
+    const initials = getUserInitials(u.name);
+    let actions = '';
+    if (isPending) {
+      actions = `
+        <button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt" onclick="event.stopPropagation(); approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Từ chối / Xóa" onclick="event.stopPropagation(); rejectUser('${u.id}')"><i class="bi bi-trash3"></i></button>
+      `;
+    } else {
+      const lockBtn = u.status === 'locked'
+        ? `<button type="button" class="btn btn-sm btn-light text-danger me-1" title="Đang khóa — Mở khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`
+        : `<button type="button" class="btn btn-sm btn-light text-success me-1" title="Đang mở — Khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+      actions = `
+        <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa" onclick="event.stopPropagation(); openEditStudentModal('${u.id}')"><i class="bi bi-pencil-square"></i></button>
+        ${lockBtn}
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa" onclick="event.stopPropagation(); deleteUserRecord('${u.id}', 'sinh viên')"><i class="bi bi-trash3"></i></button>
+      `;
+    }
+    return `
+      <tr class="user-row-clickable" onclick="openUserDetail('${u.id}')">
+        <td class="text-nowrap"><strong>${u.code}</strong></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="avatar-sm ${u.avatarBg || 'bg-primary text-white'} rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px;font-size:11px;font-weight:700">${initials}</div>
+            <div class="min-w-0">
+              <div class="fw-bold text-dark text-nowrap">${u.name}</div>
+              <div class="text-muted text-truncate" style="font-size:12px;">${u.email || '—'}</div>
+            </div>
+          </div>
+        </td>
+        <td class="text-nowrap"><span class="badge bg-light text-dark border">${u.studentClass || '—'}</span></td>
+        <td class="small text-secondary text-nowrap">${u.dept || '—'}</td>
+        <td class="text-nowrap">${getUserStatusBadge(u.status)}</td>
+        <td class="text-end text-nowrap">${actions}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.openEditStudentModal = function(id) {
+  const u = usersData.find(x => x.id === id);
+  const modalEl = document.getElementById('studentFormModal');
+  if (!u || !modalEl) return;
+  editingStudentId = id;
+  document.getElementById('studentFormModalTitle').innerText = `Chỉnh sửa Sinh viên (${u.code})`;
+  document.getElementById('stuCodeInput').value = u.code;
+  document.getElementById('stuNameInput').value = u.name;
+  document.getElementById('stuEmailInput').value = u.email;
+  document.getElementById('stuPhoneInput').value = u.phone || '';
+  document.getElementById('stuClassInput').value = u.studentClass || '';
+  document.getElementById('stuDeptSelect').innerHTML = getDepartmentOptionsHTML(u.dept);
+  document.getElementById('stuStatusSelect').value = u.status;
+  document.querySelectorAll('#formStudent .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+  document.querySelectorAll('#formStudent .field-error-msg').forEach(e => e.classList.add('d-none'));
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+// ---------------- TEACHERS ----------------
+window.goToTeacherPage = function(p) { currentTeacherPage = p; renderTeachersSection(); };
+
+function renderTeachersSection() {
+  const tbody = document.getElementById('teacherTableBody');
+  if (!tbody) return;
+
+  const isPending = currentTeacherTab === 'pending';
+  const teachersAll = usersData.filter(u => u.role === 'TEACHER' || u.role === 'DEAN');
+  const pendingCount = teachersAll.filter(u => u.status === 'pending').length;
+
+  const sidebarBadge = document.getElementById('teachersSidebarBadge');
+  if (sidebarBadge) {
+    sidebarBadge.innerText = pendingCount;
+    sidebarBadge.classList.toggle('d-none', pendingCount === 0);
+  }
+  const tabBadge = document.getElementById('pendingTeachersTabBadge');
+  if (tabBadge) tabBadge.innerText = pendingCount;
+
+  document.querySelectorAll('#teacherTabNav [data-tch-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tchTab === currentTeacherTab);
+  });
+
+  const statusFilter = document.getElementById('teacherStatusFilter');
+  if (statusFilter) statusFilter.classList.toggle('d-none', isPending);
+
+  const query = (document.getElementById('teacherSearchInput')?.value || '').trim().toLowerCase();
+  const deptVal = document.getElementById('teacherDeptFilter')?.value || 'all';
+  const statusVal = statusFilter?.value || 'all';
+
+  const filtered = teachersAll.filter(u => {
+    const matchTab = isPending ? u.status === 'pending' : (u.status === 'active' || u.status === 'locked');
+    const matchDept = deptVal === 'all' || u.dept === deptVal;
+    const matchStatus = isPending || statusVal === 'all' || u.status === statusVal;
+    const matchQuery = !query ||
+      u.name.toLowerCase().includes(query) ||
+      u.code.toLowerCase().includes(query) ||
+      u.email.toLowerCase().includes(query);
+    return matchTab && matchDept && matchStatus && matchQuery;
+  });
+
+  const countBadge = document.getElementById('teacherCountBadge');
+  if (countBadge) countBadge.innerText = isPending ? `${filtered.length} chờ duyệt` : `${filtered.length} giảng viên`;
+
+  const totalItems = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / currentTeacherPageSize));
+  if (currentTeacherPage > totalPages) currentTeacherPage = totalPages;
+  if (currentTeacherPage < 1) currentTeacherPage = 1;
+
+  const startIdx = (currentTeacherPage - 1) * currentTeacherPageSize;
+  const endIdx = Math.min(startIdx + currentTeacherPageSize, totalItems);
+  const pageItems = filtered.slice(startIdx, endIdx);
+
+  const infoEl = document.getElementById('teacherPaginationInfo');
+  if (infoEl) {
+    infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 giảng viên' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} giảng viên`;
+  }
+  const pgEl = document.getElementById('teacherPaginationControls');
+  if (pgEl) pgEl.innerHTML = renderPaginationControlsHTML(currentTeacherPage, totalPages, 'goToTeacherPage');
+
+  if (totalItems === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-person-workspace fs-3 d-block mb-2"></i>Không có giảng viên nào phù hợp.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = pageItems.map(u => {
+    const initials = getUserInitials(u.name);
+    const deanBadge = u.role === 'DEAN'
+      ? ' <span class="badge bg-info-subtle text-info border border-info-subtle ms-1" style="font-size:10px;">Trưởng khoa</span>'
+      : '';
+    let actions = '';
+    if (isPending) {
+      actions = `
+        <button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt" onclick="event.stopPropagation(); approveUser('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Từ chối / Xóa" onclick="event.stopPropagation(); rejectUser('${u.id}')"><i class="bi bi-trash3"></i></button>
+      `;
+    } else {
+      const lockBtn = u.status === 'locked'
+        ? `<button type="button" class="btn btn-sm btn-light text-danger me-1" title="Đang khóa — Mở khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`
+        : `<button type="button" class="btn btn-sm btn-light text-success me-1" title="Đang mở — Khóa" onclick="event.stopPropagation(); toggleUserLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+      actions = `
+        <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); openUserDetail('${u.id}')"><i class="bi bi-eye"></i></button>
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa" onclick="event.stopPropagation(); openEditTeacherModal('${u.id}')"><i class="bi bi-pencil-square"></i></button>
+        ${lockBtn}
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa" onclick="event.stopPropagation(); deleteUserRecord('${u.id}', 'giảng viên')"><i class="bi bi-trash3"></i></button>
+      `;
+    }
+
+    return `
+      <tr class="user-row-clickable" onclick="openUserDetail('${u.id}')">
+        <td class="text-nowrap"><strong>${u.code}</strong></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="avatar-sm ${u.avatarBg || 'bg-warning text-dark'} rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px;font-size:11px;font-weight:700">${initials}</div>
+            <div class="min-w-0">
+              <div class="fw-bold text-dark text-nowrap">${u.name}${deanBadge}</div>
+              <div class="text-muted text-truncate" style="font-size:12px;">${u.email || '—'}</div>
+            </div>
+          </div>
+        </td>
+        <td class="small text-secondary text-nowrap">${u.dept || '—'}</td>
+        <td class="text-nowrap">${getUserStatusBadge(u.status)}</td>
+        <td class="text-end text-nowrap">${actions}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.openEditTeacherModal = function(id) {
+  const u = usersData.find(x => x.id === id);
+  const modalEl = document.getElementById('teacherFormModal');
+  if (!u || !modalEl) return;
+  editingTeacherId = id;
+  const deg = u.degree || extractTeacherDegree(u.name);
+  const cleanName = u.name.replace(/^(GS\.TS\.|PGS\.TS\.|TS\.|ThS\.|CN\.)\s*/i, '').trim();
+  document.getElementById('teacherFormModalTitle').innerText = `Chỉnh sửa Giảng viên (${u.code})`;
+  document.getElementById('tchCodeInput').value = u.code;
+  document.getElementById('tchDegreeSelect').value = deg;
+  document.getElementById('tchNameInput').value = cleanName;
+  document.getElementById('tchEmailInput').value = u.email;
+  document.getElementById('tchPhoneInput').value = u.phone || '';
+  document.getElementById('tchDeptSelect').innerHTML = getDepartmentOptionsHTML(u.dept);
+  const posEl = document.getElementById('tchPositionSelect');
+  if (posEl) posEl.value = u.role === 'DEAN' ? 'DEAN' : 'TEACHER';
+  document.getElementById('tchStatusSelect').value = u.status === 'locked' ? 'locked' : 'active';
+  document.querySelectorAll('#formTeacher .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+  document.querySelectorAll('#formTeacher .field-error-msg').forEach(e => e.classList.add('d-none'));
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+function assignDepartmentHead(deptName, newHeadName, targetUserId = null) {
+  if (typeof departmentsData === 'undefined') return;
+  const deptObj = departmentsData.find(d => d.name === deptName);
+
+  // Hạ chức vụ bất kỳ Trưởng khoa cũ nào của khoa này
+  usersData.forEach(u => {
+    const isTarget = targetUserId ? (u.id === targetUserId) : (u.name === newHeadName);
+    if (u.role === 'DEAN' && u.dept === deptName && !isTarget) {
+      u.role = 'TEACHER';
+    }
+  });
+
+  if (newHeadName) {
+    const targetUser = targetUserId
+      ? usersData.find(u => u.id === targetUserId)
+      : usersData.find(u => u.name === newHeadName && (u.role === 'TEACHER' || u.role === 'DEAN'));
+    if (targetUser && targetUser.status === 'active') {
+      // Nếu giảng viên này từng làm Trưởng khoa ở khoa khác, xóa ở khoa cũ
+      departmentsData.forEach(d => {
+        if (d.name !== deptName && d.headTeacher === targetUser.name) {
+          d.headTeacher = '';
+        }
+      });
+      targetUser.role = 'DEAN';
+      targetUser.dept = deptName;
+    }
+  }
+
+  if (deptObj) {
+    deptObj.headTeacher = newHeadName || '';
+  }
+}
+
+window.deleteUserRecord = function(id, label) {
+  const u = usersData.find(x => x.id === id);
+  if (!u) return;
+  getSwalBootstrap().fire({
+    title: `Xóa ${label}?`,
+    text: `Xác nhận xóa "${u.name}" (${u.code}) khỏi hệ thống?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Xóa ngay',
+    cancelButtonText: 'Hủy',
+    reverseButtons: true
+  }).then((res) => {
+    if (res.isConfirmed) {
+      if (u.role === 'DEAN' && typeof departmentsData !== 'undefined') {
+        departmentsData.forEach(d => {
+          if (d.name === u.dept && d.headTeacher === u.name) {
+            d.headTeacher = '';
+          }
+        });
+      }
+      usersData = usersData.filter(x => x.id !== id);
+      syncMockDataWithDepartmentsAndSubjects();
+      renderStudentsSection();
+      renderTeachersSection();
+      renderDepartmentsTable();
+      updateDashboardKPIs();
+      showToast(`Đã xóa ${label} "${u.name}"!`);
+    }
+  });
+};
+
+// ---------------- DEPARTMENTS ----------------
+function renderDepartmentsTable() {
+  const tbody = document.getElementById('departmentTableBody');
+  if (!tbody) return;
+
+  const query = (document.getElementById('deptSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = departmentsData.filter(d => {
+    if (!query) return true;
+    return d.code.toLowerCase().includes(query) ||
+      d.name.toLowerCase().includes(query) ||
+      (d.headTeacher && d.headTeacher.toLowerCase().includes(query));
+  });
+
+  const countBadge = document.getElementById('deptCountBadge');
+  if (countBadge) countBadge.innerText = `${filtered.length} khoa`;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-building fs-3 d-block mb-2"></i>Không tìm thấy khoa/viện nào.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(d => {
+    const teacherCount = usersData.filter(u => (u.role === 'TEACHER' || u.role === 'DEAN') && u.dept === d.name).length;
+    const studentCount = usersData.filter(u => u.role === 'STUDENT' && u.dept === d.name).length;
+    const statusBadge = d.status === 'active'
+      ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>'
+      : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Tạm ngưng</span>';
+
+    return `
+      <tr>
+        <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1">${d.code}</span></td>
+        <td><div class="fw-bold text-dark">${d.name}</div></td>
+        <td><span class="fw-semibold text-dark">${d.headTeacher || 'Chưa phân công'}</span></td>
+        <td class="text-center"><span class="badge bg-light text-dark border">${teacherCount} GV</span></td>
+        <td class="text-center"><span class="badge bg-info-subtle text-info border border-info-subtle">${studentCount} SV</span></td>
+        <td>${statusBadge}</td>
+        <td class="text-end text-nowrap">
+          <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết" onclick="openDepartmentDetail('${d.id}')"><i class="bi bi-eye me-1"></i>Chi tiết</button>
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa" onclick="openEditDepartmentModal('${d.id}')"><i class="bi bi-pencil-square me-1"></i>Sửa</button>
+          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa" onclick="deleteDepartment('${d.id}')"><i class="bi bi-trash3"></i></button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.openDepartmentDetail = function(id) {
+  const d = departmentsData.find(x => x.id === id);
+  const modalEl = document.getElementById('departmentDetailModal');
+  if (!d || !modalEl) return;
+
+  const teachers = usersData.filter(u => (u.role === 'TEACHER' || u.role === 'DEAN') && u.dept === d.name);
+  const students = usersData.filter(u => u.role === 'STUDENT' && u.dept === d.name);
+
+  document.getElementById('deptDetailCodeBadge').innerText = d.code;
+  document.getElementById('deptDetailNameTitle').innerText = d.name;
+  document.getElementById('deptDetailHeadSubtitle').innerText = `Trưởng khoa phụ trách: ${d.headTeacher || 'Chưa phân công'}`;
+  document.getElementById('deptDetailTeacherCount').innerText = teachers.length;
+  document.getElementById('deptDetailStudentCount').innerText = students.length;
+
+  document.getElementById('deptDetailTeacherList').innerHTML = teachers.length === 0
+    ? '<div class="text-center py-3 text-muted small">Chưa có giảng viên thuộc khoa này.</div>'
+    : teachers.map(t => `<div class="d-flex justify-content-between align-items-center py-1 px-2 border-bottom small"><div><strong>${t.name}</strong><div class="text-muted" style="font-size:11px;">${t.code} • ${t.email}</div></div>${getUserStatusBadge(t.status)}</div>`).join('');
+
+  document.getElementById('deptDetailStudentList').innerHTML = students.length === 0
+    ? '<div class="text-center py-3 text-muted small">Chưa có sinh viên thuộc khoa này.</div>'
+    : students.map(s => `<div class="d-flex justify-content-between align-items-center py-1 px-2 border-bottom small"><div><strong>${s.name}</strong><div class="text-muted" style="font-size:11px;">${s.code} • ${s.studentClass || '—'}</div></div>${getUserStatusBadge(s.status)}</div>`).join('');
+
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+window.openEditDepartmentModal = function(id) {
+  const d = departmentsData.find(x => x.id === id);
+  const modalEl = document.getElementById('departmentFormModal');
+  if (!d || !modalEl) return;
+  editingDepartmentId = id;
+  document.getElementById('deptFormModalTitle').innerText = `Chỉnh sửa Khoa (${d.code})`;
+  document.getElementById('deptCodeInput').value = d.code;
+  document.getElementById('deptNameInput').value = d.name;
+  const teachers = getSystemTeachersList();
+  const headEl = document.getElementById('deptHeadSelect');
+  headEl.innerHTML = '<option value="">-- Chưa phân công --</option>' + teachers.map(t => `<option value="${t}">${t}</option>`).join('');
+  if (d.headTeacher && !teachers.includes(d.headTeacher)) headEl.add(new Option(d.headTeacher, d.headTeacher));
+  headEl.value = d.headTeacher || '';
+  document.getElementById('deptStatusSelect').value = d.status || 'active';
+  document.querySelectorAll('#formDepartment .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+  document.querySelectorAll('#formDepartment .field-error-msg').forEach(e => e.classList.add('d-none'));
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+window.deleteDepartment = function(id) {
+  const d = departmentsData.find(x => x.id === id);
+  if (!d) return;
+  getSwalBootstrap().fire({
+    title: 'Xóa Khoa / Viện?',
+    text: `Xác nhận xóa "${d.name}" (${d.code})?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Xóa ngay',
+    cancelButtonText: 'Hủy',
+    reverseButtons: true
+  }).then((res) => {
+    if (res.isConfirmed) {
+      departmentsData = departmentsData.filter(x => x.id !== id);
+      syncMockDataWithDepartmentsAndSubjects();
+      renderDepartmentsTable();
+      updateDashboardKPIs();
+      showToast(`Đã xóa "${d.name}"!`);
+    }
+  });
+};
+
+// ---------------- SUBJECTS ----------------
+function renderSubjectsTable() {
+  const tbody = document.getElementById('subjectsTableBody');
+  const countBadge = document.getElementById('subjectCountBadge');
+  if (!tbody) return;
+
+  if (countBadge) countBadge.innerText = subjectsData.length;
+
+  const query = (document.getElementById('subjectSearchInput')?.value || '').trim().toLowerCase();
+  const deptVal = document.getElementById('subjectDeptFilter')?.value || 'all';
+
+  const filtered = subjectsData.filter(sb => {
+    const matchDept = deptVal === 'all' || sb.dept === deptVal;
+    const matchQuery = !query || sb.code.toLowerCase().includes(query) || sb.name.toLowerCase().includes(query);
+    return matchDept && matchQuery;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-book fs-3 d-block mb-2"></i>Không có môn học nào phù hợp.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(sb => `
+    <tr>
+      <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1">${sb.code}</span></td>
+      <td><div class="fw-bold text-dark">${sb.name}</div></td>
+      <td class="text-center"><span class="badge bg-light text-dark border">${sb.credits} TC</span></td>
+      <td class="small text-secondary">${sb.dept}</td>
+      <td class="text-end text-nowrap">
+        <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa môn học" onclick="openEditSubjectModal('${sb.id}')"><i class="bi bi-pencil-square me-1"></i>Sửa</button>
+        <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa môn học" onclick="deleteSubject('${sb.id}')"><i class="bi bi-trash3 me-1"></i>Xóa</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+window.openEditSubjectModal = function(id) {
+  const sb = subjectsData.find(x => x.id === id);
+  const modalEl = document.getElementById('subjectFormModal');
+  if (!sb || !modalEl) return;
+  editingSubjectId = id;
+  document.getElementById('subjectFormModalTitle').innerText = `Chỉnh sửa Môn học (${sb.code})`;
+  document.getElementById('subjCodeInput').value = sb.code;
+  document.getElementById('subjNameInput').value = sb.name;
+  document.getElementById('subjCreditsInput').value = sb.credits;
+  document.getElementById('subjDeptSelect').innerHTML = getDepartmentOptionsHTML(sb.dept);
+  document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+  document.querySelectorAll('#formSubject .field-error-msg').forEach(e => e.classList.add('d-none'));
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+};
+
+window.deleteSubject = function(id) {
+  const sb = subjectsData.find(x => x.id === id);
+  if (!sb) return;
+  getSwalBootstrap().fire({
+    title: 'Xóa môn học?',
+    text: `Xác nhận xóa môn "${sb.code} — ${sb.name}"?`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Xóa ngay',
+    cancelButtonText: 'Hủy',
+    reverseButtons: true
+  }).then((res) => {
+    if (res.isConfirmed) {
+      subjectsData = subjectsData.filter(x => x.id !== id);
+      syncMockDataWithDepartmentsAndSubjects();
+      renderSubjectsTable();
+      updateDashboardKPIs();
+      showToast(`Đã xóa môn học "${sb.name}"!`);
+    }
+  });
+};
+
+function switchCoursesClassesTab(tab) {
+  currentCoursesClassesTab = tab;
+  const isClasses = tab === 'classes';
+  document.querySelectorAll('#coursesClassesTabNav [data-cc-main-tab]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.ccMainTab === tab);
+  });
+  document.getElementById('subjectsToolbar')?.classList.toggle('d-none', isClasses);
+  document.getElementById('subjectsToolbar')?.classList.toggle('d-flex', !isClasses);
+  document.getElementById('classesToolbar')?.classList.toggle('d-none', !isClasses);
+  document.getElementById('classesToolbar')?.classList.toggle('d-flex', isClasses);
+  document.getElementById('subjectsTabView')?.classList.toggle('d-none', isClasses);
+  document.getElementById('classesTabView')?.classList.toggle('d-none', !isClasses);
+}
+
+function initTrainingManagementModules() {
+  syncMockDataWithDepartmentsAndSubjects();
+
+  // Students events
+  document.querySelectorAll('#studentTabNav [data-stu-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentStudentTab = btn.dataset.stuTab;
+      currentStudentPage = 1;
+      renderStudentsSection();
+    });
+  });
+  ['studentSearchInput', 'studentDeptFilter', 'studentStatusFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(id === 'studentSearchInput' ? 'input' : 'change', () => { currentStudentPage = 1; renderStudentsSection(); });
+  });
+  document.getElementById('studentPageSizeSelect')?.addEventListener('change', (e) => {
+    currentStudentPageSize = parseInt(e.target.value, 10) || 5;
+    currentStudentPage = 1;
+    renderStudentsSection();
+  });
+  document.getElementById('btnOpenAddStudentModal')?.addEventListener('click', () => {
+    editingStudentId = null;
+    document.getElementById('studentFormModalTitle').innerText = 'Thêm Sinh viên mới';
+    document.getElementById('formStudent').reset();
+    document.getElementById('stuDeptSelect').innerHTML = getDepartmentOptionsHTML();
+    document.querySelectorAll('#formStudent .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+    document.querySelectorAll('#formStudent .field-error-msg').forEach(e => e.classList.add('d-none'));
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('studentFormModal')).show();
+  });
+  document.getElementById('formStudent')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const codeEl = document.getElementById('stuCodeInput');
+    const nameEl = document.getElementById('stuNameInput');
+    const emailEl = document.getElementById('stuEmailInput');
+    const classEl = document.getElementById('stuClassInput');
+    let hasErr = false;
+    [[codeEl, 'errorStuCode'], [nameEl, 'errorStuName'], [emailEl, 'errorStuEmail'], [classEl, 'errorStuClass']].forEach(([el, eid]) => {
+      const err = document.getElementById(eid);
+      if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
+      else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
+    });
+    if (hasErr) return;
+
+    const payload = {
+      id: editingStudentId || ('USR_' + Date.now()),
+      code: codeEl.value.trim(),
+      name: nameEl.value.trim(),
+      phone: document.getElementById('stuPhoneInput').value.trim(),
+      email: emailEl.value.trim(),
+      role: 'STUDENT',
+      studentClass: classEl.value.trim(),
+      dept: document.getElementById('stuDeptSelect').value,
+      status: document.getElementById('stuStatusSelect').value,
+      avatarBg: 'bg-primary text-white'
+    };
+    if (editingStudentId) {
+      const idx = usersData.findIndex(x => x.id === editingStudentId);
+      if (idx !== -1) usersData[idx] = { ...usersData[idx], ...payload };
+    } else {
+      usersData.unshift(payload);
+    }
+    syncMockDataWithDepartmentsAndSubjects();
+    renderStudentsSection();
+    renderDepartmentsTable();
+    updateDashboardKPIs();
+    bootstrap.Modal.getInstance(document.getElementById('studentFormModal'))?.hide();
+    showToast(editingStudentId ? 'Đã cập nhật thông tin sinh viên!' : 'Đã thêm sinh viên mới!');
+  });
+
+  // Teachers events
+  document.querySelectorAll('#teacherTabNav [data-tch-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentTeacherTab = btn.dataset.tchTab;
+      currentTeacherPage = 1;
+      renderTeachersSection();
+    });
+  });
+  ['teacherSearchInput', 'teacherDeptFilter', 'teacherStatusFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(id === 'teacherSearchInput' ? 'input' : 'change', () => { currentTeacherPage = 1; renderTeachersSection(); });
+  });
+  document.getElementById('teacherPageSizeSelect')?.addEventListener('change', (e) => {
+    currentTeacherPageSize = parseInt(e.target.value, 10) || 5;
+    currentTeacherPage = 1;
+    renderTeachersSection();
+  });
+  document.getElementById('btnOpenAddTeacherModal')?.addEventListener('click', () => {
+    editingTeacherId = null;
+    document.getElementById('teacherFormModalTitle').innerText = 'Thêm Giảng viên mới';
+    document.getElementById('formTeacher').reset();
+    document.getElementById('tchDeptSelect').innerHTML = getDepartmentOptionsHTML();
+    document.querySelectorAll('#formTeacher .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+    document.querySelectorAll('#formTeacher .field-error-msg').forEach(e => e.classList.add('d-none'));
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('teacherFormModal')).show();
+  });
+  document.getElementById('formTeacher')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const codeEl = document.getElementById('tchCodeInput');
+    const nameEl = document.getElementById('tchNameInput');
+    const emailEl = document.getElementById('tchEmailInput');
+    const posEl = document.getElementById('tchPositionSelect');
+    const statusEl = document.getElementById('tchStatusSelect');
+    const deptEl = document.getElementById('tchDeptSelect');
+
+    let hasErr = false;
+    [[codeEl, 'errorTchCode'], [nameEl, 'errorTchName'], [emailEl, 'errorTchEmail']].forEach(([el, eid]) => {
+      const err = document.getElementById(eid);
+      if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
+      else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
+    });
+
+    const desiredPosition = posEl ? posEl.value : 'TEACHER';
+    const desiredStatus = statusEl ? statusEl.value : 'active';
+    const targetDept = deptEl ? deptEl.value : '';
+    const errPosEl = document.getElementById('errorTchPosition');
+
+    if (desiredPosition === 'DEAN' && desiredStatus !== 'active') {
+      if (posEl) posEl.classList.add('is-invalid');
+      if (errPosEl) errPosEl.classList.remove('d-none');
+      hasErr = true;
+    } else {
+      if (posEl) posEl.classList.remove('is-invalid');
+      if (errPosEl) errPosEl.classList.add('d-none');
+    }
+    if (hasErr) return;
+
+    const deg = document.getElementById('tchDegreeSelect').value;
+    const rawName = nameEl.value.trim();
+    const fullName = rawName.startsWith(deg) ? rawName : `${deg} ${rawName}`;
+
+    const applyTeacherSave = () => {
+      const existingUser = editingTeacherId ? usersData.find(x => x.id === editingTeacherId) : null;
+      const oldDept = existingUser ? existingUser.dept : '';
+      const oldName = existingUser ? existingUser.name : '';
+      const wasDean = existingUser ? existingUser.role === 'DEAN' : false;
+
+      const payload = {
+        id: editingTeacherId || ('USR_' + Date.now()),
+        code: codeEl.value.trim(),
+        name: fullName,
+        degree: deg,
+        phone: document.getElementById('tchPhoneInput').value.trim(),
+        email: emailEl.value.trim(),
+        role: desiredPosition,
+        studentClass: '',
+        dept: targetDept,
+        status: desiredStatus,
+        avatarBg: desiredPosition === 'DEAN' ? 'bg-dark text-white' : 'bg-warning text-dark'
+      };
+
+      if (editingTeacherId) {
+        const idx = usersData.findIndex(x => x.id === editingTeacherId);
+        if (idx !== -1) usersData[idx] = { ...usersData[idx], ...payload };
+      } else {
+        usersData.unshift(payload);
+      }
+
+      // Nếu từng là Trưởng khoa ở khoa cũ và nay đổi khoa hoặc hạ xuống Giảng viên -> xóa tên ở khoa cũ
+      if (wasDean && (oldDept !== targetDept || desiredPosition !== 'DEAN')) {
+        const oldDeptObj = departmentsData.find(d => d.name === oldDept);
+        if (oldDeptObj && oldDeptObj.headTeacher === oldName) {
+          oldDeptObj.headTeacher = '';
+        }
+      }
+
+      // Nếu chọn làm Trưởng khoa -> đồng bộ 2 chiều, hạ Trưởng khoa cũ của khoa đó
+      if (desiredPosition === 'DEAN') {
+        assignDepartmentHead(targetDept, fullName, payload.id);
+      }
+
+      syncMockDataWithDepartmentsAndSubjects();
+      renderTeachersSection();
+      renderDepartmentsTable();
+      updateDashboardKPIs();
+      bootstrap.Modal.getInstance(document.getElementById('teacherFormModal'))?.hide();
+      showToast(editingTeacherId ? 'Đã cập nhật giảng viên!' : 'Đã thêm giảng viên mới!');
+    };
+
+    const existingDeptDean = desiredPosition === 'DEAN'
+      ? usersData.find(u => u.role === 'DEAN' && u.dept === targetDept && u.id !== editingTeacherId)
+      : null;
+
+    if (existingDeptDean) {
+      getSwalBootstrap().fire({
+        title: 'Thay đổi Trưởng khoa?',
+        text: `${targetDept} hiện đang có Trưởng khoa là "${existingDeptDean.name}". Xác nhận chuyển "${existingDeptDean.name}" về chức vụ Giảng viên và bổ nhiệm "${fullName}" làm Trưởng khoa?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Đồng ý, bổ nhiệm',
+        cancelButtonText: 'Hủy',
+        reverseButtons: true
+      }).then((res) => {
+        if (res.isConfirmed) applyTeacherSave();
+      });
+    } else {
+      applyTeacherSave();
+    }
+  });
+
+  // Departments events
+  document.getElementById('deptSearchInput')?.addEventListener('input', renderDepartmentsTable);
+  document.getElementById('btnOpenAddDeptModal')?.addEventListener('click', () => {
+    editingDepartmentId = null;
+    document.getElementById('deptFormModalTitle').innerText = 'Thêm Khoa / Viện mới';
+    document.getElementById('formDepartment').reset();
+    const teachers = getSystemTeachersList();
+    document.getElementById('deptHeadSelect').innerHTML = '<option value="">-- Chưa phân công --</option>' + teachers.map(t => `<option value="${t}">${t}</option>`).join('');
+    document.querySelectorAll('#formDepartment .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+    document.querySelectorAll('#formDepartment .field-error-msg').forEach(e => e.classList.add('d-none'));
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('departmentFormModal')).show();
+  });
+  document.getElementById('formDepartment')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const codeEl = document.getElementById('deptCodeInput');
+    const nameEl = document.getElementById('deptNameInput');
+    let hasErr = false;
+    [[codeEl, 'errorDeptCode'], [nameEl, 'errorDeptName']].forEach(([el, eid]) => {
+      const err = document.getElementById(eid);
+      if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
+      else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
+    });
+    if (hasErr) return;
+
+    const oldName = editingDepartmentId ? (departmentsData.find(x => x.id === editingDepartmentId)?.name || '') : '';
+    const newName = nameEl.value.trim();
+    const payload = {
+      id: editingDepartmentId || codeEl.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''),
+      code: codeEl.value.trim().toUpperCase(),
+      name: newName,
+      headTeacher: document.getElementById('deptHeadSelect').value,
+      status: document.getElementById('deptStatusSelect').value
+    };
+    if (editingDepartmentId) {
+      const idx = departmentsData.findIndex(x => x.id === editingDepartmentId);
+      if (idx !== -1) departmentsData[idx] = payload;
+      if (oldName && oldName !== newName) {
+        usersData.forEach(u => { if (u.dept === oldName) u.dept = newName; });
+        subjectsData.forEach(s => { if (s.dept === oldName) s.dept = newName; });
+        courseClassesData.forEach(cc => { if (cc.dept === oldName) cc.dept = newName; });
+      }
+    } else {
+      departmentsData.push(payload);
+    }
+    assignDepartmentHead(newName, payload.headTeacher);
+    syncMockDataWithDepartmentsAndSubjects();
+    renderDepartmentsTable();
+    renderStudentsSection();
+    renderTeachersSection();
+    renderSubjectsTable();
+    renderCourseClassesTable();
+    updateDashboardKPIs();
+    bootstrap.Modal.getInstance(document.getElementById('departmentFormModal'))?.hide();
+    showToast(editingDepartmentId ? 'Đã cập nhật Khoa / Viện!' : 'Đã thêm Khoa / Viện mới!');
+  });
+
+  // Subjects & Courses-Classes Tab events
+  document.querySelectorAll('#coursesClassesTabNav [data-cc-main-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchCoursesClassesTab(btn.dataset.ccMainTab));
+  });
+  document.getElementById('subjectSearchInput')?.addEventListener('input', renderSubjectsTable);
+  document.getElementById('subjectDeptFilter')?.addEventListener('change', renderSubjectsTable);
+  document.getElementById('btnOpenAddSubjectModal')?.addEventListener('click', () => {
+    editingSubjectId = null;
+    document.getElementById('subjectFormModalTitle').innerText = 'Thêm Môn học mới';
+    document.getElementById('formSubject').reset();
+    document.getElementById('subjCreditsInput').value = 3;
+    document.getElementById('subjDeptSelect').innerHTML = getDepartmentOptionsHTML();
+    document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
+    document.querySelectorAll('#formSubject .field-error-msg').forEach(e => e.classList.add('d-none'));
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('subjectFormModal')).show();
+  });
+  document.getElementById('formSubject')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const codeEl = document.getElementById('subjCodeInput');
+    const nameEl = document.getElementById('subjNameInput');
+    let hasErr = false;
+    [[codeEl, 'errorSubjCode'], [nameEl, 'errorSubjName']].forEach(([el, eid]) => {
+      const err = document.getElementById(eid);
+      if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
+      else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
+    });
+    if (hasErr) return;
+
+    const payload = {
+      id: editingSubjectId || ('SUBJ_' + Date.now()),
+      code: codeEl.value.trim().toUpperCase(),
+      name: nameEl.value.trim(),
+      credits: parseInt(document.getElementById('subjCreditsInput').value, 10) || 3,
+      dept: document.getElementById('subjDeptSelect').value
+    };
+    if (editingSubjectId) {
+      const idx = subjectsData.findIndex(x => x.id === editingSubjectId);
+      if (idx !== -1) subjectsData[idx] = payload;
+    } else {
+      subjectsData.unshift(payload);
+    }
+    syncMockDataWithDepartmentsAndSubjects();
+    renderSubjectsTable();
+    updateDashboardKPIs();
+    bootstrap.Modal.getInstance(document.getElementById('subjectFormModal'))?.hide();
+    showToast(editingSubjectId ? 'Đã cập nhật môn học!' : 'Đã thêm môn học mới!');
+  });
+
+  renderStudentsSection();
+  renderTeachersSection();
+  renderDepartmentsTable();
+  renderSubjectsTable();
+  switchCoursesClassesTab('subjects');
+  updateDashboardKPIs();
 }
