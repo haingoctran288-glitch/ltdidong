@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniStudent - Quản lý Sinh viên</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/style.css?v=20261209a">
+</head>
+<body>
+  <div id="app-sidebar-host"></div>
+
+  <div class="main-wrapper">
+    <div id="app-header-host"></div>
+
+    <main class="page-content">
+      <section id="section-students" class="page-section">
+        <div class="content-card">
+          <div class="card-header-custom flex-column align-items-stretch gap-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div class="schedule-nav-segmented" id="studentTabNav" role="tablist">
+                <button type="button" class="btn btn-sm active" data-stu-tab="main">
+                  <i class="bi bi-person-check me-1"></i>Danh sách sinh viên
+                </button>
+                <button type="button" class="btn btn-sm" data-stu-tab="pending">
+                  <i class="bi bi-hourglass-split me-1"></i>Chờ duyệt
+                  <span class="badge rounded-pill bg-warning text-dark ms-1" id="pendingStudentsTabBadge">0</span>
+                </button>
+              </div>
+              <span class="badge bg-light text-secondary border px-2 py-1" id="studentCountBadge">0 sinh viên</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap w-100">
+              <input type="text" id="studentSearchInput" class="form-control form-control-sm" placeholder="Tìm theo MSSV, họ tên, email, lớp..." style="flex: 2 1 260px;">
+              <select class="form-select form-select-sm" id="studentDeptFilter" style="flex: 1 1 210px;">
+                <option value="all">Tất cả Khoa / Viện</option>
+              </select>
+              <select class="form-select form-select-sm" id="studentStatusFilter" style="flex: 1 1 170px; max-width: 210px;">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="locked">Đã tạm khóa</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-custom align-middle mb-0">
+              <thead>
+                <tr>
+                  <th class="text-nowrap">MSSV</th>
+                  <th class="text-nowrap">Họ và Tên</th>
+                  <th class="text-nowrap">Lớp Hành Chính</th>
+                  <th class="text-nowrap">Khoa / Viện</th>
+                  <th class="text-nowrap">Trạng Thái</th>
+                  <th class="text-end text-nowrap">Hành Động</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-3 border-top bg-light-subtle rounded-bottom">
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+              <span class="small text-muted" id="studentPaginationInfo">Hiển thị 0–0 trên tổng số 0 sinh viên</span>
+              <div class="d-flex align-items-center gap-2">
+                <label for="studentPageSizeSelect" class="small text-muted mb-0">Hiển thị:</label>
+                <select id="studentPageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                  <option value="5" selected>5 dòng / trang</option>
+                  <option value="10">10 dòng / trang</option>
+                  <option value="20">20 dòng / trang</option>
+                </select>
+              </div>
+            </div>
+            <nav aria-label="Phân trang sinh viên">
+              <ul class="pagination pagination-sm mb-0" id="studentPaginationControls"></ul>
+            </nav>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: CHI TIẾT TÀI KHOẢN -->
+  <div class="modal fade" id="userDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div id="detailUserAvatar" class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 48px; height: 48px; font-size: 1rem;">SV</div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="detailUserName">—</h5>
+              <div class="d-flex align-items-center gap-2 mt-1" id="detailUserBadges"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing: 0.5px;">Thông tin liên hệ</div>
+            <div class="bg-light rounded-3 p-3 border">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Mã tài khoản (MSSV / ID)</span>
+                <strong class="text-dark small" id="detailUserCode"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Số điện thoại</span>
+                <strong class="text-dark small" id="detailUserPhone"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-secondary small">Email</span>
+                <strong class="text-primary small" id="detailUserEmail"></strong>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing: 0.5px;">Thông tin đào tạo &amp; Trạng thái</div>
+            <div class="bg-light rounded-3 p-3 border">
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Chức vụ / Vai trò</span>
+                <span class="small fw-semibold" id="detailUserRoleText"></span>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Lớp sinh viên</span>
+                <strong class="text-dark small" id="detailUserClass"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1 border-bottom">
+                <span class="text-secondary small">Khoa</span>
+                <strong class="text-dark small" id="detailUserDept"></strong>
+              </div>
+              <div class="d-flex justify-content-between py-1">
+                <span class="text-secondary small">Trạng thái tài khoản</span>
+                <span class="small fw-bold" id="detailUserStatusText"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top py-3 px-4 bg-light justify-content-between">
+          <button type="button" class="btn btn-light border fw-semibold px-3" data-bs-dismiss="modal">Đóng</button>
+          <div class="d-flex gap-2" id="detailUserActions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHỈNH SỬA SINH VIÊN -->
+  <div class="modal fade" id="studentFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div>
+            <h5 class="modal-title fw-bold text-dark mb-0" id="studentFormModalTitle">Chỉnh sửa Sinh viên</h5>
+            <small class="text-muted">Cập nhật thông tin hồ sơ sinh viên</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="formStudent" novalidate>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-5">
+                <label class="form-label small fw-semibold text-secondary">MSSV <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="stuCodeInput">
+                <div class="field-error-msg d-none" id="errorStuCode"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập MSSV</div>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label small fw-semibold text-secondary">Họ và tên <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="stuNameInput">
+                <div class="field-error-msg d-none" id="errorStuName"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập họ tên</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Email <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="stuEmailInput">
+                <div class="field-error-msg d-none" id="errorStuEmail"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập email</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Số điện thoại</label>
+                <input type="text" class="form-control" id="stuPhoneInput">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Lớp hành chính <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="stuClassInput">
+                <div class="field-error-msg d-none" id="errorStuClass"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập lớp hành chính</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Khoa / Viện <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="stuDeptSelect"></select>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold text-secondary">Trạng thái</label>
+                <select class="form-select form-select-custom" id="stuStatusSelect">
+                  <option value="active">Đang hoạt động</option>
+                  <option value="pending">Chờ duyệt</option>
+                  <option value="locked">Đã tạm khóa</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm">Lưu Sinh viên</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="../assets/js/store.js?v=20261209a"></script>
+  <script src="../assets/js/layout.js?v=20261209a"></script>
+  <script src="../assets/js/students.js?v=20261209a"></script>
+</body>
+</html>

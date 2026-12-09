@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chợ sinh viên — UniStudent Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=20261209a">
+</head>
+<body>
+    <div id="app-sidebar-host"></div>
+
+    <div class="main-wrapper">
+        <div id="app-header-host"></div>
+
+        <main class="page-content">
+            <section id="section-market">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                        <div class="segmented-nav bg-light p-1 rounded-3 d-inline-flex gap-1" id="marketTabNav">
+                            <button type="button" class="nav-btn btn btn-sm px-3 py-2 rounded-2 fw-semibold active" data-mk-tab="pending">
+                                <i class="bi bi-hourglass-split me-1"></i> Đợi duyệt
+                                <span class="badge rounded-pill bg-warning text-dark ms-1" id="mkPendingTabCount">0</span>
+                            </button>
+                            <button type="button" class="nav-btn btn btn-sm px-3 py-2 rounded-2 fw-semibold" data-mk-tab="approved">
+                                <i class="bi bi-check-circle me-1"></i> Đã duyệt
+                                <span class="badge rounded-pill bg-primary text-white ms-1" id="mkApprovedTabCount">0</span>
+                            </button>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 justify-content-end" style="max-width: 560px;">
+                            <div class="input-group flex-grow-1" style="min-width: 220px;">
+                                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                                <input type="text" class="form-control border-start-0" id="marketSearchInput" placeholder="Tìm món đồ, người bán...">
+                            </div>
+                            <select class="form-select" id="marketCategoryFilter" style="width: 190px;">
+                                <option value="ALL">Tất cả danh mục</option>
+                                <option value="Giáo trình">Giáo trình</option>
+                                <option value="Đồ điện tử">Đồ điện tử</option>
+                                <option value="Đồ gia dụng">Đồ gia dụng</option>
+                                <option value="Khác">Khác</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-4" id="marketGrid"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Chi tiết bài viết -->
+    <div class="modal fade" id="postDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="postDetailModalTitle">Chi tiết bài đăng</h5>
+                        <div class="small text-muted" id="postDetailModalSubtitle">--</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-4">
+                        <div class="col-md-5">
+                            <img id="postDetailImg" src="" alt="Ảnh bài viết" class="w-100 rounded-4 object-fit-cover border" style="height: 260px;">
+                        </div>
+                        <div class="col-md-7 d-flex flex-column">
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <span class="badge rounded-pill" id="postDetailCategoryBadge">--</span>
+                                <span class="badge rounded-pill" id="postDetailStatusBadge">--</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-2" id="postDetailTitle">--</h5>
+                            <div class="fs-5 fw-bold text-primary mb-2 d-none" id="postDetailPriceRow"></div>
+                            <div class="small text-muted mb-3" id="postDetailMetaRow">--</div>
+                            <div class="p-3 rounded-3 bg-light border small text-dark mb-3 flex-grow-1" id="postDetailDesc">--</div>
+
+                            <div class="d-flex align-items-center gap-3 p-3 rounded-3 border bg-white">
+                                <div class="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center" id="postDetailAuthorInitials" style="width:42px; height:42px; flex-shrink:0;">SV</div>
+                                <div>
+                                    <div class="fw-semibold text-dark" id="postDetailAuthorName">--</div>
+                                    <div class="small text-muted" id="postDetailAuthorMssv">MSSV: --</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3 justify-content-between">
+                    <button type="button" class="btn btn-light rounded-3 px-4" data-bs-dismiss="modal">Đóng</button>
+                    <div class="d-flex gap-2" id="postDetailActions"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="../assets/js/store.js?v=20261209a"></script>
+    <script src="../assets/js/layout.js?v=20261209a"></script>
+    <script src="../assets/js/market.js?v=20261209a"></script>
+</body>
+</html>

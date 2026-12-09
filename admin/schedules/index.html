@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Lịch học &amp; Lịch thi — UniStudent Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../assets/css/style.css?v=20261209a">
+</head>
+<body>
+    <div id="app-sidebar-host"></div>
+
+    <div class="main-wrapper">
+        <div id="app-header-host"></div>
+
+        <main class="page-content">
+            <section id="section-schedules">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <!-- Header Toolbar -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
+                                <i class="bi bi-calendar3-week text-primary"></i>
+                                Quản lý Lịch học &amp; Lịch thi
+                            </h5>
+
+                            <!-- Month/Year Picker -->
+                            <div class="position-relative">
+                                <button type="button" class="btn btn-light border rounded-3 px-3 py-2 fw-semibold d-flex align-items-center gap-2" id="monthYearPickerBtn">
+                                    <span id="currentMonthYearLabel">tháng 12, 2026</span>
+                                    <i class="bi bi-chevron-down small text-muted"></i>
+                                </button>
+                                <div class="month-picker-popup shadow-lg rounded-4 border p-3 bg-white d-none" id="monthYearPickerPopup" style="position:absolute; top:calc(100% + 8px); left:0; width:270px; z-index:1050;">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <button type="button" class="btn btn-sm btn-light rounded-circle" id="prevYearBtn" title="Năm trước"><i class="bi bi-chevron-left"></i></button>
+                                        <span class="fw-bold fs-6 text-dark" id="pickerYearDisplay">2026</span>
+                                        <button type="button" class="btn btn-sm btn-light rounded-circle" id="nextYearBtn" title="Năm sau"><i class="bi bi-chevron-right"></i></button>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="1">Thg 1</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="2">Thg 2</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="3">Thg 3</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="4">Thg 4</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="5">Thg 5</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="6">Thg 6</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="7">Thg 7</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="8">Thg 8</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="9">Thg 9</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="10">Thg 10</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="11">Thg 11</button></div>
+                                        <div class="col-4"><button type="button" class="btn btn-sm w-100 month-btn-item" data-month="12">Thg 12</button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <div class="segmented-nav bg-light p-1 rounded-3 d-inline-flex gap-1" id="scheduleSegmentedNav">
+                                <button type="button" class="nav-btn btn btn-sm px-3 py-1 rounded-2 fw-semibold" data-subview="subview-day">Ngày</button>
+                                <button type="button" class="nav-btn btn btn-sm px-3 py-1 rounded-2 fw-semibold active" data-subview="subview-week">Tuần</button>
+                                <button type="button" class="nav-btn btn btn-sm px-3 py-1 rounded-2 fw-semibold" data-subview="subview-month">Tháng</button>
+                            </div>
+                            <button type="button" class="btn btn-primary rounded-3 px-3 py-2 fw-semibold d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#addScheduleModal">
+                                <i class="bi bi-plus-circle"></i>
+                                Thêm Lịch
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="d-flex flex-wrap justify-content-end align-items-center gap-4 mb-3 small text-secondary fw-medium">
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <span class="legend-dash" style="background:#f59e0b; width:16px; height:4px; border-radius:4px; display:inline-block;"></span>
+                            Gạch vàng: Lịch học
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <span class="legend-dash" style="background:#10b981; width:16px; height:4px; border-radius:4px; display:inline-block;"></span>
+                            Gạch xanh lá: Lịch thi
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-2">
+                            <span class="legend-dash" style="background:#ef4444; width:16px; height:4px; border-radius:4px; display:inline-block;"></span>
+                            Gạch đỏ: Lịch bị hủy
+                        </span>
+                    </div>
+
+                    <!-- Subview: Week -->
+                    <div id="subview-week" class="schedule-subview">
+                        <div class="week-day-strip border rounded-4 p-2 mb-4 bg-white d-flex align-items-center gap-2">
+                            <button type="button" class="week-nav-arrow btn btn-light border-0 rounded-3 d-flex align-items-center justify-content-center" id="prevWeekBtn" title="Tuần trước" style="width:38px; height:58px; flex-shrink:0;">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            <div class="flex-grow-1 d-grid" style="grid-template-columns: repeat(7, 1fr); gap: 6px;">
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold">Th 2</div>
+                                    <div class="day-number fw-bold fs-6">30</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer active">
+                                    <div class="day-name small fw-semibold">Th 3</div>
+                                    <div class="day-number fw-bold fs-6">1</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold">Th 4</div>
+                                    <div class="day-number fw-bold fs-6">2</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold">Th 5</div>
+                                    <div class="day-number fw-bold fs-6">3</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold">Th 6</div>
+                                    <div class="day-number fw-bold fs-6">4</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold text-danger">Th 7</div>
+                                    <div class="day-number fw-bold fs-6">5</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                                <div class="week-day-item text-center rounded-3 py-2 px-1 cursor-pointer">
+                                    <div class="day-name small fw-semibold text-danger">CN</div>
+                                    <div class="day-number fw-bold fs-6">6</div>
+                                    <div class="schedule-indicator-line mx-auto mt-1"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="week-nav-arrow btn btn-light border-0 rounded-3 d-flex align-items-center justify-content-center" id="nextWeekBtn" title="Tuần sau" style="width:38px; height:58px; flex-shrink:0;">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <span class="badge rounded-pill bg-primary px-3 py-2 fw-semibold" id="weekTimelineBadge">Th 3, 01/12</span>
+                            <div class="flex-grow-1" style="height:2px; background:linear-gradient(90deg, #0ea5e9 0%, #e2e8f0 100%);"></div>
+                        </div>
+                        <div id="weekCardsContainer"></div>
+                    </div>
+
+                    <!-- Subview: Month -->
+                    <div id="subview-month" class="schedule-subview d-none">
+                        <div class="table-responsive border rounded-4 overflow-hidden mb-4">
+                            <table class="table table-bordered mb-0 text-center align-middle month-calendar-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="py-2 small fw-bold text-secondary">TH 2</th>
+                                        <th class="py-2 small fw-bold text-secondary">TH 3</th>
+                                        <th class="py-2 small fw-bold text-secondary">TH 4</th>
+                                        <th class="py-2 small fw-bold text-secondary">TH 5</th>
+                                        <th class="py-2 small fw-bold text-secondary">TH 6</th>
+                                        <th class="py-2 small fw-bold text-danger">TH 7</th>
+                                        <th class="py-2 small fw-bold text-danger">CN</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monthCalendarBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <span class="badge rounded-pill bg-primary px-3 py-2 fw-semibold" id="monthTimelineBadge">Th 3, 01/12</span>
+                            <div class="flex-grow-1" style="height:2px; background:linear-gradient(90deg, #0ea5e9 0%, #e2e8f0 100%);"></div>
+                        </div>
+                        <div id="monthCardsContainer"></div>
+                    </div>
+
+                    <!-- Subview: Day -->
+                    <div id="subview-day" class="schedule-subview d-none">
+                        <div class="d-flex justify-content-between align-items-center border rounded-4 p-3 mb-4 bg-light bg-opacity-50">
+                            <button type="button" class="btn btn-light border rounded-3 px-3 py-2 fw-semibold" id="prevDayBtn">
+                                <i class="bi bi-chevron-left me-1"></i> Hôm trước
+                            </button>
+                            <div class="text-center">
+                                <div class="fw-bold fs-6 text-dark" id="dayViewTitleDate">Thứ Ba, 01/12/2026</div>
+                                <div class="small text-muted" id="dayViewCountSubtitle">Đang tải...</div>
+                            </div>
+                            <button type="button" class="btn btn-light border rounded-3 px-3 py-2 fw-semibold" id="nextDayBtn">
+                                Hôm sau <i class="bi bi-chevron-right ms-1"></i>
+                            </button>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <span class="badge rounded-pill bg-primary px-3 py-2 fw-semibold" id="dayTimelineBadge">Th 3, 01/12</span>
+                            <div class="flex-grow-1" style="height:2px; background:linear-gradient(90deg, #0ea5e9 0%, #e2e8f0 100%);"></div>
+                        </div>
+                        <div id="dayCardsContainer"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Thêm / Sửa Lịch -->
+    <div class="modal fade" id="addScheduleModal" tabindex="-1" aria-labelledby="addScheduleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom px-4 py-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 d-flex align-items-center justify-content-center" style="width:42px; height:42px;">
+                            <i class="bi bi-calendar-plus fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="addScheduleModalLabel">Thêm Lịch học / Lịch thi mới</h5>
+                            <div class="small text-muted">Chọn lớp học phần để tự động gắn môn học &amp; giảng viên phụ trách</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="formAddSchedule" novalidate>
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-secondary">LOẠI LỊCH <span class="text-danger">*</span></label>
+                            <div class="row g-2" id="scheduleTypeSelector">
+                                <div class="col-4">
+                                    <button type="button" class="btn w-100 py-2 rounded-3 fw-semibold schedule-type-btn" data-type="regular_class">
+                                        <i class="bi bi-book me-1"></i> Lịch học (tuần)
+                                    </button>
+                                </div>
+                                <div class="col-4">
+                                    <button type="button" class="btn w-100 py-2 rounded-3 fw-semibold schedule-type-btn" data-type="makeup_class">
+                                        <i class="bi bi-arrow-repeat me-1"></i> Học bù (1 ngày)
+                                    </button>
+                                </div>
+                                <div class="col-4">
+                                    <button type="button" class="btn w-100 py-2 rounded-3 fw-semibold schedule-type-btn" data-type="exam">
+                                        <i class="bi bi-pencil-square me-1"></i> Lịch thi
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="text-danger small mt-1 d-none" id="errorScheduleType">Vui lòng chọn loại lịch</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small text-secondary" for="modalSelectCourseClass">Lớp học phần (tùy chọn liên kết nhanh)</label>
+                            <select class="form-select" id="modalSelectCourseClass"></select>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectDept">Khoa / Viện <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectDept"></select>
+                                <div class="text-danger small mt-1 d-none" id="errorDept">Vui lòng chọn Khoa / Viện</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectCourse">Môn học <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectCourse"></select>
+                                <div class="text-danger small mt-1 d-none" id="errorCourse">Vui lòng chọn môn học</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3" id="teacherClassGrid">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" id="modalLabelTeacher" for="modalSelectTeacher">Giảng viên phụ trách <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectTeacher"></select>
+                                <div class="text-danger small mt-1 d-none" id="errorTeacher">Vui lòng chọn giảng viên</div>
+                            </div>
+                            <div class="col-md-6 d-none" id="proctor2ColWrapper">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectTeacher2">Cán bộ coi thi 2 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectTeacher2"></select>
+                                <div class="text-danger small mt-1 d-none" id="errorTeacher2">Vui lòng chọn cán bộ coi thi 2</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectClassSection">Mã lớp / Nhóm <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectClassSection"></select>
+                                <div class="text-danger small mt-1 d-none" id="errorClassSection">Vui lòng chọn mã lớp</div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3 exam-only-field d-none">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalExamFormat">Hình thức thi</label>
+                                <select class="form-select" id="modalExamFormat">
+                                    <option value="Tự luận">Tự luận</option>
+                                    <option value="Trắc nghiệm">Trắc nghiệm</option>
+                                    <option value="Thực hành máy">Thực hành máy</option>
+                                    <option value="Vấn đáp">Vấn đáp</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalExamDuration">Thời lượng (phút)</label>
+                                <select class="form-select" id="modalExamDuration">
+                                    <option value="60">60 phút</option>
+                                    <option value="90" selected>90 phút</option>
+                                    <option value="120">120 phút</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectBuilding">Tòa nhà / Cơ sở <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectBuilding">
+                                    <option value="">-- Chọn tòa nhà --</option>
+                                    <option value="Nhà A">Nhà A</option>
+                                    <option value="Nhà B">Nhà B</option>
+                                    <option value="Nhà C">Nhà C</option>
+                                    <option value="Giảng đường D">Giảng đường D</option>
+                                </select>
+                                <div class="text-danger small mt-1 d-none" id="errorBuilding">Vui lòng chọn tòa nhà</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-secondary" for="modalSelectRoom">Phòng học / Phòng thi <span class="text-danger">*</span></label>
+                                <select class="form-select" id="modalSelectRoom" disabled>
+                                    <option value="">-- Chọn tòa nhà trước --</option>
+                                </select>
+                                <div class="text-danger small mt-1 d-none" id="errorRoom">Vui lòng chọn phòng</div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-light border text-muted small mb-0" id="timeGroupEmptyHint">
+                            <i class="bi bi-info-circle me-1"></i> Chọn <strong>Loại lịch</strong> ở trên để cấu hình ngày và khung giờ.
+                        </div>
+
+                        <!-- Time Group: Regular -->
+                        <div id="timeGroupRegular" class="d-none border rounded-4 p-3 bg-light bg-opacity-50">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small text-secondary" for="modalRegularDay">Thứ trong tuần <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="modalRegularDay">
+                                        <option value="">-- Chọn thứ --</option>
+                                        <option value="2">Thứ 2</option>
+                                        <option value="3">Thứ 3</option>
+                                        <option value="4">Thứ 4</option>
+                                        <option value="5">Thứ 5</option>
+                                        <option value="6">Thứ 6</option>
+                                        <option value="7">Thứ 7</option>
+                                        <option value="8">Chủ nhật</option>
+                                    </select>
+                                    <div class="text-danger small mt-1 d-none" id="errorRegularDay">Chọn thứ trong tuần</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small text-secondary" for="modalRegularFromPeriod">Từ tiết <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="modalRegularFromPeriod"></select>
+                                    <input type="hidden" id="modalRegularFrom">
+                                    <div class="text-danger small mt-1 d-none" id="errorRegularFrom">Chọn tiết bắt đầu</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold small text-secondary" for="modalRegularToPeriod">Đến tiết <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="modalRegularToPeriod"></select>
+                                    <input type="hidden" id="modalRegularTo">
+                                    <div class="text-danger small mt-1 d-none" id="errorRegularTo">Chọn tiết kết thúc hợp lệ</div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="small text-primary fw-semibold" id="modalRegularTimeDisplay"></div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small text-secondary" for="modalRegularStartDate">Từ ngày <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="modalRegularStartDate">
+                                    <div class="text-danger small mt-1 d-none" id="errorRegularStart">Chọn ngày bắt đầu hợp lệ</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small text-secondary" for="modalRegularEndDate">Đến ngày <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="modalRegularEndDate">
+                                    <div class="text-danger small mt-1 d-none" id="errorRegularEnd">Chọn ngày kết thúc hợp lệ</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Time Group: Specific (Makeup / Exam) -->
+                        <div id="timeGroupSpecific" class="d-none border rounded-4 p-3 bg-light bg-opacity-50">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small text-secondary" id="labelSpecificDate" for="modalSpecificDate">Ngày học bù <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="modalSpecificDate">
+                                    <div class="text-danger small mt-1 d-none" id="errorSpecificDate">Vui lòng chọn ngày</div>
+                                </div>
+                                <div class="col-md-6 d-none" id="groupExamTime">
+                                    <label class="form-label fw-semibold small text-secondary">Giờ bắt đầu thi</label>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="number" class="form-control text-center" id="examHourInput" min="6" max="20" value="7" style="width:75px;">
+                                        <span class="fw-bold">:</span>
+                                        <input type="number" class="form-control text-center" id="examMinuteInput" min="0" max="55" step="5" value="30" style="width:75px;">
+                                        <span class="badge bg-success bg-opacity-10 text-success px-2 py-2" id="examTimeBadgePreview">07:30 - 09:00</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6" id="groupMakeupTime">
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label fw-semibold small text-secondary" for="modalMakeupFromPeriod">Từ tiết</label>
+                                            <select class="form-select" id="modalMakeupFromPeriod"></select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label fw-semibold small text-secondary" for="modalMakeupToPeriod">Đến tiết</label>
+                                            <select class="form-select" id="modalMakeupToPeriod"></select>
+                                        </div>
+                                    </div>
+                                    <div id="groupMakeupTimeDisplayWrap" class="mt-2">
+                                        <span class="small text-primary fw-semibold" id="modalMakeupTimeDisplay"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top px-4 py-3">
+                        <button type="button" class="btn btn-light rounded-3 px-4" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary rounded-3 px-4 fw-semibold" id="btnSubmitAddSchedule">Lưu Lịch</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="../assets/js/store.js?v=20261209a"></script>
+    <script src="../assets/js/layout.js?v=20261209a"></script>
+    <script src="../assets/js/schedules.js?v=20261209a"></script>
+</body>
+</html>

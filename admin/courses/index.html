@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniStudent - Môn học &amp; Lớp học phần</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/style.css?v=20261209a">
+</head>
+<body>
+  <div id="app-sidebar-host"></div>
+
+  <div class="main-wrapper">
+    <div id="app-header-host"></div>
+
+    <main class="page-content">
+      <section id="section-courses-classes" class="page-section">
+        <div class="content-card">
+          <div class="card-header-custom flex-column align-items-stretch gap-3">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+              <div class="schedule-nav-segmented" id="coursesClassesTabNav" role="tablist">
+                <button type="button" class="btn btn-sm active" data-cc-main-tab="subjects">
+                  <i class="bi bi-book me-1"></i>Danh mục Môn học
+                  <span class="badge rounded-pill bg-primary-subtle text-primary ms-1" id="subjectCountBadge">0</span>
+                </button>
+                <button type="button" class="btn btn-sm" data-cc-main-tab="classes">
+                  <i class="bi bi-collection me-1"></i>Lớp học phần
+                  <span class="badge rounded-pill bg-info-subtle text-info ms-1" id="courseClassCountBadge">0</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2" id="subjectsToolbar">
+              <div class="d-flex align-items-center gap-2 flex-wrap flex-grow-1">
+                <input type="text" id="subjectSearchInput" class="form-control form-control-sm flex-grow-1" placeholder="Tìm mã môn, tên môn học..." style="min-width: 210px; max-width: 300px;">
+                <select class="form-select form-select-sm" id="subjectDeptFilter" style="width: 220px;">
+                  <option value="all">Tất cả Khoa phụ trách</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary-custom" id="btnOpenAddSubjectModal">
+                <i class="bi bi-plus-lg me-1"></i> Thêm Môn học
+              </button>
+            </div>
+
+            <div class="d-none align-items-center justify-content-between flex-wrap gap-2" id="classesToolbar">
+              <input type="text" id="courseClassSearchInput" class="form-control form-control-sm" placeholder="Tìm mã lớp, môn học, giảng viên..." style="width: 260px;">
+              <button type="button" class="btn btn-sm btn-primary-custom" id="btnOpenCreateCourseClassModal">
+                <i class="bi bi-plus-lg me-1"></i> Tạo lớp học phần
+              </button>
+            </div>
+          </div>
+
+          <div id="subjectsTabView">
+            <div class="table-responsive">
+              <table class="table table-custom align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Mã Môn</th>
+                    <th>Tên Môn Học</th>
+                    <th class="text-center">Số Tín Chỉ</th>
+                    <th>Khoa Phụ Trách</th>
+                    <th class="text-end">Hành Động</th>
+                  </tr>
+                </thead>
+                <tbody id="subjectsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="classesTabView" class="d-none">
+            <div class="table-responsive">
+              <table class="table table-custom align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>Mã Lớp HP</th>
+                    <th>Tên Môn Học</th>
+                    <th>Khoa / Viện</th>
+                    <th>Giảng Viên Phụ Trách</th>
+                    <th class="text-center">Sĩ Số</th>
+                    <th class="text-end">Hành Động</th>
+                  </tr>
+                </thead>
+                <tbody id="courseClassesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: THÊM / SỬA MÔN HỌC -->
+  <div class="modal fade" id="subjectFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div>
+            <h5 class="modal-title fw-bold text-dark mb-0" id="subjectFormModalTitle">Thêm Môn học mới</h5>
+            <small class="text-muted">Thông tin học phần trong chương trình đào tạo</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="formSubject" novalidate>
+          <div class="modal-body p-4">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary">Mã môn <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="subjCodeInput" placeholder="VD: INT1401">
+                <div class="field-error-msg d-none" id="errorSubjCode"><i class="bi bi-exclamation-circle-fill"></i> Nhập mã môn</div>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold text-secondary">Tên môn học <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="subjNameInput" placeholder="VD: Lập trình di động">
+                <div class="field-error-msg d-none" id="errorSubjName"><i class="bi bi-exclamation-circle-fill"></i> Nhập tên môn học</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary">Số tín chỉ <span class="text-danger">*</span></label>
+                <input type="number" min="1" max="10" class="form-control" id="subjCreditsInput" value="3">
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold text-secondary">Khoa phụ trách <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="subjDeptSelect"></select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm">Lưu Môn học</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TẠO / CHỈNH SỬA LỚP HỌC PHẦN -->
+  <div class="modal fade" id="courseClassModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary text-white rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 42px; height: 42px; font-size: 1.2rem;">
+              <i class="bi bi-collection-fill"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0" id="courseClassModalTitle">Tạo Lớp học phần mới</h5>
+              <small class="text-muted">Chọn Giảng viên phụ trách &amp; Sinh viên từ danh sách hệ thống</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <form id="formCourseClass" novalidate>
+          <div class="modal-body p-4" style="max-height: 75vh; overflow-y: auto;">
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary">Mã lớp học phần <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="ccCodeInput" placeholder="VD: KTPM-01, CNTT-11">
+                <div class="field-error-msg d-none" id="errorCcCode"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng nhập mã lớp học phần</div>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold text-secondary">Tên môn học <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="ccCourseInput">
+                  <option value="" selected disabled>-- Chọn Môn học --</option>
+                </select>
+                <div class="field-error-msg d-none" id="errorCcCourse"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn môn học</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Khoa / Viện đào tạo <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="ccDeptSelect"></select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold text-secondary">Giảng viên phụ trách <span class="text-danger">*</span></label>
+                <select class="form-select form-select-custom" id="ccTeacherSelect">
+                  <option value="" selected disabled>-- Chọn Giảng viên --</option>
+                </select>
+                <div class="field-error-msg d-none" id="errorCcTeacher"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn giảng viên phụ trách</div>
+              </div>
+            </div>
+
+            <div class="border rounded-4 p-3 bg-light">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <label class="form-label fw-bold text-dark mb-0"><i class="bi bi-people-fill text-primary me-1"></i>Danh sách Sinh viên vào lớp</label>
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1" id="ccSelectedCountBadge">Đã chọn: 0 sinh viên</span>
+              </div>
+
+              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <input type="text" id="ccStudentSearchInput" class="form-control form-control-sm flex-grow-1" placeholder="Tìm theo tên hoặc MSSV..." style="min-width: 170px;">
+                <select id="ccStudentClassFilter" class="form-select form-select-sm" style="width: 215px;">
+                  <option value="all">Tất cả lớp hành chính</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnCcSelectAllFiltered">Chọn tất cả</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCcClearAllFiltered">Bỏ chọn</button>
+              </div>
+
+              <div id="ccStudentChecklist" class="bg-white border rounded-3 p-2" style="max-height: 240px; overflow-y: auto;"></div>
+              <div class="field-error-msg d-none mt-2" id="errorCcStudents"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn ít nhất 1 sinh viên vào lớp học phần</div>
+            </div>
+          </div>
+          <div class="modal-footer border-top py-3 px-4 bg-light">
+            <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary-custom px-4 fw-bold shadow-sm" id="btnSubmitCourseClass">
+              <i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CHI TIẾT LỚP HỌC PHẦN -->
+  <div class="modal fade" id="courseClassDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+        <div class="modal-header border-bottom py-3 px-4" style="background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar-sm bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 44px; height: 44px; font-size: 1.25rem;">
+              <i class="bi bi-journal-bookmark-fill"></i>
+            </div>
+            <div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-primary text-white fw-bold px-2 py-1" id="ccDetailCodeBadge">CNTT-11</span>
+                <h5 class="modal-title fw-bold text-dark mb-0" id="ccDetailCourseTitle">Tên môn học</h5>
+              </div>
+              <small class="text-muted" id="ccDetailDeptText">Khoa Công Nghệ Thông Tin</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-person-workspace text-primary me-1"></i>Giảng viên phụ trách</div>
+                <div class="fw-bold text-dark" id="ccDetailTeacher">—</div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-building text-primary me-1"></i>Khoa / Viện đào tạo</div>
+                <div class="fw-semibold text-dark small" id="ccDetailDept">—</div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted mb-1"><i class="bi bi-people-fill text-primary me-1"></i>Sĩ số lớp</div>
+                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1 fw-bold" id="ccDetailSizeBadge">0 SV</span>
+              </div>
+            </div>
+          </div>
+          <div class="border rounded-4 p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <span class="fw-bold text-dark small"><i class="bi bi-list-check text-primary me-1"></i>Danh sách Sinh viên trong lớp</span>
+              <input type="text" id="ccDetailStudentSearch" class="form-control form-control-sm" placeholder="Tìm nhanh tên hoặc MSSV..." style="width: 230px;">
+            </div>
+            <div class="bg-white border rounded-3 table-responsive" style="max-height: 270px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th class="text-center" style="width: 55px;">STT</th>
+                    <th>MSSV</th>
+                    <th>Họ và tên</th>
+                    <th>Lớp hành chính</th>
+                  </tr>
+                </thead>
+                <tbody id="ccDetailStudentsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
+          <button type="button" class="btn btn-light px-3 fw-semibold border" data-bs-dismiss="modal">Đóng</button>
+          <button type="button" class="btn btn-primary-custom px-4 fw-bold shadow-sm" id="btnCcDetailEdit">
+            <i class="bi bi-pencil-square me-1"></i>Chỉnh sửa lớp
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" style="z-index: 1090;"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="../assets/js/store.js?v=20261209a"></script>
+  <script src="../assets/js/layout.js?v=20261209a"></script>
+  <script src="../assets/js/courses.js?v=20261209a"></script>
+</body>
+</html>
