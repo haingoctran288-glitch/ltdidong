@@ -327,6 +327,24 @@
       tchBadge.innerText = pendingTeachers;
       tchBadge.classList.toggle('d-none', pendingTeachers === 0);
     }
+
+    // Đồng bộ số lượng chờ duyệt thật từ Backend MySQL
+    if (getToken()) {
+      authFetch('/admin/badges')
+        .then(res => (res && res.ok ? res.json() : null))
+        .then(data => {
+          if (!data) return;
+          if (stuBadge && typeof data.pendingStudents === 'number') {
+            stuBadge.innerText = data.pendingStudents;
+            stuBadge.classList.toggle('d-none', data.pendingStudents === 0);
+          }
+          if (tchBadge && typeof data.pendingLecturers === 'number') {
+            tchBadge.innerText = data.pendingLecturers;
+            tchBadge.classList.toggle('d-none', data.pendingLecturers === 0);
+          }
+        })
+        .catch(() => {});
+    }
     const lfBadge = document.getElementById('lostFoundSidebarBadge');
     if (lfBadge) lfBadge.innerText = `${pendingLost} mới`;
     const mkBadge = document.getElementById('marketSidebarBadge');

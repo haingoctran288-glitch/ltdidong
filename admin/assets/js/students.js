@@ -1,12 +1,53 @@
-// UniStudent Admin - Students Management Page Controller
+// UniStudent Admin - Students Management Page Controller (REST API)
 (function (window) {
   'use strict';
 
+  let studentsCache = [];
+  let departmentsCache = [];
   let currentStudentTab = 'main';
   let currentStudentPage = 1;
   let currentStudentPageSize = 5;
   let editingStudentId = null;
   let currentDetailUserId = null;
+
+  async function apiJson(url, options = {}) {
+    const res = await window.UniAuth.authFetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || 'Thao tác thất bại');
+    }
+    return data;
+  }
+
+  function populateDepartmentSelects() {
+    const filterEl = document.getElementById('studentDeptFilter');
+    if (filterEl) {
+      const prev = filterEl.value || 'all';
+      filterEl.innerHTML = '<option value="all">Tất cả Khoa / Viện</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      filterEl.value = prev;
+    }
+  }
+
+  async function loadStudentsData() {
+    const tbody = document.getElementById('studentTableBody');
+    try {
+      const [students, depts] = await Promise.all([
+        apiJson('/admin/students'),
+        apiJson('/admin/departments')
+      ]);
+      studentsCache = Array.isArray(students) ? students : [];
+      departmentsCache = Array.isArray(depts) ? depts : [];
+      populateDepartmentSelects();
+      renderStudentsTable();
+      window.UniLayout?.updateSidebarBadges();
+    } catch (err) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-danger"><i class="bi bi-exclamation-triangle fs-3 d-block mb-2"></i>${err.message}</td></tr>`;
+      }
+      window.UniStore.showToast(err.message, 'danger');
+    }
+  }
 
   function renderPagination(currentPage, totalPages) {
     if (totalPages <= 1) {
@@ -33,10 +74,8 @@
     const tbody = document.getElementById('studentTableBody');
     if (!tbody) return;
 
-    const st = window.UniStore.getState();
     const isPending = currentStudentTab === 'pending';
-    const studentsAll = st.usersData.filter(u => u.role === 'STUDENT');
-    const pendingCount = studentsAll.filter(u => u.status === 'pending').length;
+    const pendingCount = studentsCache.filter(s => s.status === 'pending').length;
 
     const tabBadge = document.getElementById('pendingStudentsTabBadge');
     if (tabBadge) tabBadge.innerText = pendingCount;
@@ -52,15 +91,15 @@
     const deptVal = document.getElementById('studentDeptFilter')?.value || 'all';
     const statusVal = statusFilter?.value || 'all';
 
-    const filtered = studentsAll.filter(u => {
-      const matchTab = isPending ? u.status === 'pending' : (u.status === 'active' || u.status === 'locked');
-      const matchDept = deptVal === 'all' || u.dept === deptVal;
-      const matchStatus = isPending || statusVal === 'all' || u.status === statusVal;
+    const filtered = studentsCache.filter(s => {
+      const matchTab = isPending ? s.status === 'pending' : (s.status === 'active' || s.status === 'locked');
+      const matchDept = deptVal === 'all' || String(s.departmentId) === deptVal;
+      const matchStatus = isPending || statusVal === 'all' || s.status === statusVal;
       const matchQuery = !query ||
-        u.name.toLowerCase().includes(query) ||
-        u.code.toLowerCase().includes(query) ||
-        u.email.toLowerCase().includes(query) ||
-        (u.studentClass && u.studentClass.toLowerCase().includes(query));
+        (s.fullName || '').toLowerCase().includes(query) ||
+        (s.code || '').toLowerCase().includes(query) ||
+        (s.email || '').toLowerCase().includes(query) ||
+        (s.studentClass && s.studentClass.toLowerCase().includes(query));
       return matchTab && matchDept && matchStatus && matchQuery;
     });
 
@@ -88,213 +127,198 @@
       return;
     }
 
-    tbody.innerHTML = pageItems.map(u => {
-      const initials = window.UniStore.getUserInitials(u.name);
+    tbody.innerHTML = pageItems.map(s => {
+      const initials = window.UniStore.getUserInitials(s.fullName);
       let actions = '';
       if (isPending) {
         actions = `
-          <button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt" onclick="event.stopPropagation(); window.approveStudent('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>
-          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); window.openStudentDetail('${u.id}')"><i class="bi bi-eye"></i></button>
-          <button type="button" class="btn btn-sm btn-light text-danger" title="Từ chối / Xóa" onclick="event.stopPropagation(); window.rejectStudent('${u.id}')"><i class="bi bi-trash3"></i></button>
+          <button type="button" class="btn btn-sm btn-user-approve me-1" title="Duyệt" onclick="event.stopPropagation(); window.approveStudent(${s.id})"><i class="bi bi-check2-circle me-1"></i>Duyệt</button>
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); window.openStudentDetail(${s.id})"><i class="bi bi-eye"></i></button>
+          <button type="button" class="btn btn-sm btn-light text-danger" title="Từ chối / Xóa" onclick="event.stopPropagation(); window.rejectStudent(${s.id})"><i class="bi bi-trash3"></i></button>
         `;
       } else {
-        const lockBtn = u.status === 'locked'
-          ? `<button type="button" class="btn btn-sm btn-light text-danger me-1" title="Đang khóa — Mở khóa" onclick="event.stopPropagation(); window.toggleStudentLock('${u.id}')"><i class="bi bi-lock-fill"></i></button>`
-          : `<button type="button" class="btn btn-sm btn-light text-success me-1" title="Đang mở — Khóa" onclick="event.stopPropagation(); window.toggleStudentLock('${u.id}')"><i class="bi bi-unlock-fill"></i></button>`;
+        const lockBtn = s.status === 'locked'
+          ? `<button type="button" class="btn btn-sm btn-light text-danger me-1" title="Đang khóa — Mở khóa" onclick="event.stopPropagation(); window.toggleStudentLock(${s.id})"><i class="bi bi-lock-fill"></i></button>`
+          : `<button type="button" class="btn btn-sm btn-light text-success me-1" title="Đang mở — Khóa" onclick="event.stopPropagation(); window.toggleStudentLock(${s.id})"><i class="bi bi-unlock-fill"></i></button>`;
         actions = `
-          <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); window.openStudentDetail('${u.id}')"><i class="bi bi-eye"></i></button>
-          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa" onclick="event.stopPropagation(); window.openEditStudentModal('${u.id}')"><i class="bi bi-pencil-square"></i></button>
+          <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết" onclick="event.stopPropagation(); window.openStudentDetail(${s.id})"><i class="bi bi-eye"></i></button>
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa" onclick="event.stopPropagation(); window.openEditStudentModal(${s.id})"><i class="bi bi-pencil-square"></i></button>
           ${lockBtn}
-          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa" onclick="event.stopPropagation(); window.deleteStudent('${u.id}')"><i class="bi bi-trash3"></i></button>
+          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa" onclick="event.stopPropagation(); window.deleteStudent(${s.id})"><i class="bi bi-trash3"></i></button>
         `;
       }
+      const avatarBg = s.status === 'locked' ? 'bg-secondary text-white' : 'bg-primary text-white';
       return `
-        <tr class="user-row-clickable" onclick="window.openStudentDetail('${u.id}')">
-          <td class="text-nowrap"><strong>${u.code}</strong></td>
+        <tr class="user-row-clickable" onclick="window.openStudentDetail(${s.id})">
+          <td class="text-nowrap"><strong>${s.code}</strong></td>
           <td>
             <div class="d-flex align-items-center gap-2">
-              <div class="avatar-sm ${u.avatarBg || 'bg-primary text-white'} rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px;font-size:11px;font-weight:700">${initials}</div>
+              <div class="avatar-sm ${avatarBg} rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width:34px;height:34px;font-size:11px;font-weight:700">${initials}</div>
               <div class="min-w-0">
-                <div class="fw-bold text-dark text-nowrap">${u.name}</div>
-                <div class="text-muted text-truncate" style="font-size:12px;">${u.email || '—'}</div>
+                <div class="fw-bold text-dark text-nowrap">${s.fullName}</div>
+                <div class="text-muted text-truncate" style="font-size:12px;">${s.email || '—'}</div>
               </div>
             </div>
           </td>
-          <td class="text-nowrap"><span class="badge bg-light text-dark border">${u.studentClass || '—'}</span></td>
-          <td class="small text-secondary text-nowrap">${u.dept || '—'}</td>
-          <td class="text-nowrap">${window.UniStore.getUserStatusBadge(u.status)}</td>
+          <td class="text-nowrap"><span class="badge bg-light text-dark border">${s.studentClass || '—'}</span></td>
+          <td class="small text-secondary text-nowrap">${s.departmentName || '—'}</td>
+          <td class="text-nowrap">${window.UniStore.getUserStatusBadge(s.status)}</td>
           <td class="text-end text-nowrap">${actions}</td>
         </tr>
       `;
     }).join('');
   }
 
-  function populateDetailModal(u) {
-    if (!u) return;
-    document.getElementById('detailUserAvatar').className = `rounded-circle ${u.avatarBg || 'bg-primary text-white'} d-flex align-items-center justify-content-center fw-bold shadow-sm`;
-    document.getElementById('detailUserAvatar').innerText = window.UniStore.getUserInitials(u.name);
-    document.getElementById('detailUserName').innerText = u.name;
-    document.getElementById('detailUserBadges').innerHTML = `${window.UniStore.getUserRoleBadge(u.role)} ${window.UniStore.getUserStatusBadge(u.status)}`;
-    document.getElementById('detailUserCode').innerText = u.code;
-    document.getElementById('detailUserPhone').innerText = u.phone || '—';
-    document.getElementById('detailUserEmail').innerText = u.email;
+  function populateDetailModal(s) {
+    if (!s) return;
+    document.getElementById('detailUserAvatar').className = `rounded-circle ${s.status === 'locked' ? 'bg-secondary text-white' : 'bg-primary text-white'} d-flex align-items-center justify-content-center fw-bold shadow-sm`;
+    document.getElementById('detailUserAvatar').innerText = window.UniStore.getUserInitials(s.fullName);
+    document.getElementById('detailUserName').innerText = s.fullName;
+    document.getElementById('detailUserBadges').innerHTML = `${window.UniStore.getUserRoleBadge('STUDENT')} ${window.UniStore.getUserStatusBadge(s.status)}`;
+    document.getElementById('detailUserCode').innerText = s.code;
+    document.getElementById('detailUserPhone').innerText = s.phone || '—';
+    document.getElementById('detailUserEmail').innerText = s.email;
     document.getElementById('detailUserRoleText').innerText = 'Sinh viên';
-    document.getElementById('detailUserClass').innerText = u.studentClass || 'Chưa cập nhật';
-    document.getElementById('detailUserDept').innerText = u.dept || '—';
-    document.getElementById('detailUserStatusText').innerHTML = u.status === 'locked'
+    document.getElementById('detailUserClass').innerText = s.studentClass || 'Chưa cập nhật';
+    document.getElementById('detailUserDept').innerText = s.departmentName || '—';
+    document.getElementById('detailUserStatusText').innerHTML = s.status === 'locked'
       ? '<span class="text-danger"><i class="bi bi-lock-fill me-1"></i>Đang bị khóa</span>'
-      : u.status === 'pending'
+      : s.status === 'pending'
         ? '<span class="text-warning"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>'
         : '<span class="text-success"><i class="bi bi-unlock-fill me-1"></i>Đang hoạt động (Đang mở)</span>';
 
     const actionsEl = document.getElementById('detailUserActions');
     if (actionsEl) {
-      if (u.status === 'pending') {
+      if (s.status === 'pending') {
         actionsEl.innerHTML = `
-          <button type="button" class="btn btn-outline-danger fw-semibold px-3 me-2" onclick="window.rejectStudent('${u.id}')"><i class="bi bi-trash3 me-1"></i>Từ chối / Xóa</button>
-          <button type="button" class="btn btn-success fw-semibold px-3" onclick="window.approveStudent('${u.id}')"><i class="bi bi-check2-circle me-1"></i>Duyệt tài khoản</button>
+          <button type="button" class="btn btn-outline-danger fw-semibold px-3 me-2" onclick="window.rejectStudent(${s.id})"><i class="bi bi-trash3 me-1"></i>Từ chối / Xóa</button>
+          <button type="button" class="btn btn-success fw-semibold px-3" onclick="window.approveStudent(${s.id})"><i class="bi bi-check2-circle me-1"></i>Duyệt tài khoản</button>
         `;
-      } else if (u.status === 'locked') {
-        actionsEl.innerHTML = `<button type="button" class="btn btn-success fw-semibold px-3" onclick="window.toggleStudentLock('${u.id}')"><i class="bi bi-unlock-fill me-1"></i>Mở khóa tài khoản</button>`;
+      } else if (s.status === 'locked') {
+        actionsEl.innerHTML = `<button type="button" class="btn btn-success fw-semibold px-3" onclick="window.toggleStudentLock(${s.id})"><i class="bi bi-unlock-fill me-1"></i>Mở khóa tài khoản</button>`;
       } else {
-        actionsEl.innerHTML = `<button type="button" class="btn btn-danger fw-semibold px-3" onclick="window.toggleStudentLock('${u.id}')"><i class="bi bi-lock-fill me-1"></i>Khóa tài khoản</button>`;
+        actionsEl.innerHTML = `<button type="button" class="btn btn-danger fw-semibold px-3" onclick="window.toggleStudentLock(${s.id})"><i class="bi bi-lock-fill me-1"></i>Khóa tài khoản</button>`;
       }
     }
   }
 
   window.openStudentDetail = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
+    const s = studentsCache.find(x => x.id === id);
     const modalEl = document.getElementById('userDetailModal');
-    if (!u || !modalEl) return;
+    if (!s || !modalEl) return;
     currentDetailUserId = id;
-    populateDetailModal(u);
+    populateDetailModal(s);
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
 
   window.openEditStudentModal = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
+    const s = studentsCache.find(x => x.id === id);
     const modalEl = document.getElementById('studentFormModal');
-    if (!u || !modalEl) return;
+    if (!s || !modalEl) return;
     editingStudentId = id;
-    document.getElementById('studentFormModalTitle').innerText = `Chỉnh sửa Sinh viên (${u.code})`;
-    document.getElementById('stuCodeInput').value = u.code;
-    document.getElementById('stuNameInput').value = u.name;
-    document.getElementById('stuEmailInput').value = u.email;
-    document.getElementById('stuPhoneInput').value = u.phone || '';
-    document.getElementById('stuClassInput').value = u.studentClass || '';
-    document.getElementById('stuDeptSelect').innerHTML = window.UniStore.getDepartmentOptionsHTML(u.dept);
-    document.getElementById('stuStatusSelect').value = u.status;
+    document.getElementById('studentFormModalTitle').innerText = `Chỉnh sửa Sinh viên (${s.code})`;
+    document.getElementById('stuCodeInput').value = s.code;
+    document.getElementById('stuNameInput').value = s.fullName;
+    document.getElementById('stuEmailInput').value = s.email;
+    document.getElementById('stuPhoneInput').value = s.phone || '';
+    document.getElementById('stuClassInput').value = s.studentClass || '';
+    const deptSelect = document.getElementById('stuDeptSelect');
+    if (deptSelect) {
+      deptSelect.innerHTML = '<option value="">-- Chưa thuộc khoa --</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      deptSelect.value = s.departmentId ? String(s.departmentId) : '';
+    }
+    document.getElementById('stuStatusSelect').value = s.status === 'locked' ? 'locked' : 'active';
     document.querySelectorAll('#formStudent .is-invalid').forEach(e => e.classList.remove('is-invalid'));
     document.querySelectorAll('#formStudent .field-error-msg').forEach(e => e.classList.add('d-none'));
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
 
-  window.approveStudent = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
-    if (!u) return;
-    window.UniStore.getSwalBootstrap().fire({
-      title: 'Duyệt tài khoản sinh viên?',
-      text: `Xác nhận kích hoạt tài khoản "${u.name}" (${u.code})?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Đồng ý, duyệt!',
-      cancelButtonText: 'Hủy',
-      reverseButtons: true
-    }).then(res => {
-      if (res.isConfirmed) {
-        u.status = 'active';
-        window.UniStore.saveState();
-        renderStudentsTable();
-        window.UniLayout.updateSidebarBadges();
-        if (currentDetailUserId === id) populateDetailModal(u);
-        window.UniStore.showToast(`Đã duyệt tài khoản "${u.name}"!`);
+  window.approveStudent = async function (id) {
+    const s = studentsCache.find(x => x.id === id);
+    if (!s) return;
+    try {
+      await apiJson(`/admin/students/${id}/approve`, { method: 'PATCH' });
+      await loadStudentsData();
+      if (currentDetailUserId === id) {
+        const updated = studentsCache.find(x => x.id === id);
+        if (updated) populateDetailModal(updated);
       }
-    });
+      window.UniStore.showToast(`Đã duyệt sinh viên "${s.fullName}"!`);
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
+  };
+
+  window.toggleStudentLock = async function (id) {
+    const s = studentsCache.find(x => x.id === id);
+    if (!s) return;
+    const isLocked = s.status === 'locked';
+    try {
+      await apiJson(`/admin/students/${id}/toggle-lock`, { method: 'PATCH' });
+      await loadStudentsData();
+      if (currentDetailUserId === id) {
+        const updated = studentsCache.find(x => x.id === id);
+        if (updated) populateDetailModal(updated);
+      }
+      window.UniStore.showToast(isLocked ? `Đã mở khóa "${s.fullName}"!` : `Đã tạm khóa "${s.fullName}"!`, isLocked ? 'success' : 'warning');
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
   };
 
   window.rejectStudent = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
-    if (!u) return;
+    const s = studentsCache.find(x => x.id === id);
+    if (!s) return;
     window.UniStore.getSwalBootstrap().fire({
-      title: 'Từ chối & xóa tài khoản?',
-      text: `Bạn có chắc muốn từ chối và xóa yêu cầu của "${u.name}" (${u.code})?`,
+      title: 'Từ chối yêu cầu đăng ký?',
+      text: `Xóa tài khoản chờ duyệt của "${s.fullName}" (${s.code})?`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Từ chối & Xóa',
       cancelButtonText: 'Hủy',
       reverseButtons: true
-    }).then(res => {
+    }).then(async res => {
       if (res.isConfirmed) {
-        st.usersData = st.usersData.filter(x => x.id !== id);
-        window.UniStore.saveState();
-        if (currentDetailUserId === id) {
-          currentDetailUserId = null;
-          bootstrap.Modal.getInstance(document.getElementById('userDetailModal'))?.hide();
+        try {
+          await apiJson(`/admin/students/${id}`, { method: 'DELETE' });
+          if (currentDetailUserId === id) bootstrap.Modal.getInstance(document.getElementById('userDetailModal'))?.hide();
+          await loadStudentsData();
+          window.UniStore.showToast(`Đã từ chối tài khoản "${s.fullName}".`, 'warning');
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
         }
-        renderStudentsTable();
-        window.UniLayout.updateSidebarBadges();
-        window.UniStore.showToast(`Đã xóa tài khoản chờ duyệt "${u.name}".`);
-      }
-    });
-  };
-
-  window.toggleStudentLock = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
-    if (!u) return;
-    const isLocked = u.status === 'locked';
-    window.UniStore.getSwalBootstrap().fire({
-      title: isLocked ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?',
-      text: isLocked ? `Mở khóa để "${u.name}" (${u.code}) hoạt động trở lại?` : `Tạm khóa tài khoản "${u.name}" (${u.code})?`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: isLocked ? 'Mở khóa ngay!' : 'Khóa tài khoản!',
-      cancelButtonText: 'Hủy',
-      reverseButtons: true
-    }).then(res => {
-      if (res.isConfirmed) {
-        u.status = isLocked ? 'active' : 'locked';
-        window.UniStore.saveState();
-        renderStudentsTable();
-        if (currentDetailUserId === id) populateDetailModal(u);
-        window.UniStore.showToast(isLocked ? `Đã mở khóa "${u.name}"!` : `Đã tạm khóa "${u.name}"!`);
       }
     });
   };
 
   window.deleteStudent = function (id) {
-    const st = window.UniStore.getState();
-    const u = st.usersData.find(x => x.id === id);
-    if (!u) return;
+    const s = studentsCache.find(x => x.id === id);
+    if (!s) return;
     window.UniStore.getSwalBootstrap().fire({
-      title: 'Xóa sinh viên?',
-      text: `Xác nhận xóa "${u.name}" (${u.code}) khỏi hệ thống?`,
+      title: 'Xóa Sinh viên?',
+      text: `Xác nhận xóa sinh viên "${s.fullName}" (${s.code}) khỏi hệ thống?`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Xóa ngay',
       cancelButtonText: 'Hủy',
       reverseButtons: true
-    }).then(res => {
+    }).then(async res => {
       if (res.isConfirmed) {
-        st.usersData = st.usersData.filter(x => x.id !== id);
-        window.UniStore.saveState();
-        renderStudentsTable();
-        window.UniLayout.updateSidebarBadges();
-        window.UniStore.showToast(`Đã xóa sinh viên "${u.name}"!`);
+        try {
+          await apiJson(`/admin/students/${id}`, { method: 'DELETE' });
+          await loadStudentsData();
+          window.UniStore.showToast(`Đã xóa sinh viên "${s.fullName}"!`);
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
+        }
       }
     });
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('tab') === 'pending') currentStudentTab = 'pending';
-
-    const deptF = document.getElementById('studentDeptFilter');
-    if (deptF) deptF.innerHTML = window.UniStore.getDepartmentOptionsHTML('all', true, 'Tất cả Khoa / Viện');
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('tab') === 'pending') currentStudentTab = 'pending';
 
     document.querySelectorAll('#studentTabNav [data-stu-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -304,52 +328,52 @@
       });
     });
 
-    ['studentSearchInput', 'studentDeptFilter', 'studentStatusFilter'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener(id === 'studentSearchInput' ? 'input' : 'change', () => { currentStudentPage = 1; renderStudentsTable(); });
-    });
-
+    document.getElementById('studentSearchInput')?.addEventListener('input', () => { currentStudentPage = 1; renderStudentsTable(); });
+    document.getElementById('studentDeptFilter')?.addEventListener('change', () => { currentStudentPage = 1; renderStudentsTable(); });
+    document.getElementById('studentStatusFilter')?.addEventListener('change', () => { currentStudentPage = 1; renderStudentsTable(); });
     document.getElementById('studentPageSizeSelect')?.addEventListener('change', (e) => {
       currentStudentPageSize = parseInt(e.target.value, 10) || 5;
       currentStudentPage = 1;
       renderStudentsTable();
     });
 
-    document.getElementById('formStudent')?.addEventListener('submit', (e) => {
+    document.getElementById('formStudent')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!editingStudentId) return;
+
       const codeEl = document.getElementById('stuCodeInput');
       const nameEl = document.getElementById('stuNameInput');
       const emailEl = document.getElementById('stuEmailInput');
-      const classEl = document.getElementById('stuClassInput');
       let hasErr = false;
-      [[codeEl, 'errorStuCode'], [nameEl, 'errorStuName'], [emailEl, 'errorStuEmail'], [classEl, 'errorStuClass']].forEach(([el, eid]) => {
+      [[codeEl, 'errorStuCode'], [nameEl, 'errorStuName'], [emailEl, 'errorStuEmail']].forEach(([el, eid]) => {
         const err = document.getElementById(eid);
         if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
         else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
       });
       if (hasErr) return;
 
-      const st = window.UniStore.getState();
-      const idx = st.usersData.findIndex(x => x.id === editingStudentId);
-      if (idx !== -1) {
-        st.usersData[idx] = {
-          ...st.usersData[idx],
-          code: codeEl.value.trim(),
-          name: nameEl.value.trim(),
-          phone: document.getElementById('stuPhoneInput').value.trim(),
-          email: emailEl.value.trim(),
-          studentClass: classEl.value.trim(),
-          dept: document.getElementById('stuDeptSelect').value,
-          status: document.getElementById('stuStatusSelect').value
-        };
-        window.UniStore.saveState();
+      const deptVal = document.getElementById('stuDeptSelect').value;
+      try {
+        await apiJson(`/admin/students/${editingStudentId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            code: codeEl.value.trim(),
+            fullName: nameEl.value.trim(),
+            email: emailEl.value.trim(),
+            phone: document.getElementById('stuPhoneInput').value.trim(),
+            studentClass: document.getElementById('stuClassInput').value.trim(),
+            departmentId: deptVal ? Number(deptVal) : null,
+            status: document.getElementById('stuStatusSelect').value
+          })
+        });
+        await loadStudentsData();
+        bootstrap.Modal.getInstance(document.getElementById('studentFormModal'))?.hide();
+        window.UniStore.showToast('Đã cập nhật thông tin sinh viên!');
+      } catch (err) {
+        window.UniStore.showToast(err.message, 'danger');
       }
-      renderStudentsTable();
-      window.UniLayout.updateSidebarBadges();
-      bootstrap.Modal.getInstance(document.getElementById('studentFormModal'))?.hide();
-      window.UniStore.showToast('Đã cập nhật thông tin sinh viên!');
     });
 
-    renderStudentsTable();
+    loadStudentsData();
   });
 })(window);

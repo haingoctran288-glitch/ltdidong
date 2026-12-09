@@ -1,6 +1,7 @@
 package com.unistudent.api.exception;
 
 import com.unistudent.api.dto.ApiMessageResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -23,5 +24,11 @@ public class GlobalExceptionHandler {
         String msg = firstError != null ? firstError.getDefaultMessage() : "Dữ liệu không hợp lệ";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiMessageResponse(msg, "VALIDATION_ERROR"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiMessageResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiMessageResponse("Dữ liệu bị trùng hoặc đang được sử dụng ở bảng khác", "DATA_INTEGRITY_ERROR"));
     }
 }
