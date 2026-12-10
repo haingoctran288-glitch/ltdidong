@@ -1056,14 +1056,14 @@
 
   const MOCK_INFRA = {
     buildings: [
-      { id: 'toa_a', name: 'Tòa Khu A' },
-      { id: 'toa_b', name: 'Tòa Khu B' },
-      { id: 'toa_c', name: 'Tòa Khu C' },
-      { id: 'toa_d', name: 'Tòa Khu D' }
+      { id: 'toa_a', name: 'Nhà A' },
+      { id: 'toa_b', name: 'Nhà B' },
+      { id: 'toa_c', name: 'Nhà C' },
+      { id: 'toa_d', name: 'Giảng đường D' }
     ],
     rooms: {
       toa_a: [{ name: 'A205' }, { name: 'A301' }, { name: 'A305' }, { name: 'A404' }],
-      toa_b: [{ name: 'B102' }, { name: 'B203' }, { name: 'B204' }],
+      toa_b: [{ name: 'B102' }, { name: 'B203' }, { name: 'B204' }, { name: 'B302' }],
       toa_c: [{ name: 'C101' }, { name: 'C102' }, { name: 'C201' }],
       toa_d: [{ name: 'D102' }, { name: 'D207' }]
     }

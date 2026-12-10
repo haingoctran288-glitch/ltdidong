@@ -1,4 +1,4 @@
-// UniStudent Admin - Schedules & Exams Page Controller
+// UniStudent Admin - Schedules & Exams Page Controller (REST API)
 (function (window) {
   'use strict';
 
@@ -9,6 +9,24 @@
   let currentSelectedDayKey = window.UniStore.getDayKeyFromDate(currentSelectedDate);
   let currentSelectedDayLabel = window.UniStore.formatShortDayLabel(currentSelectedDate);
 
+  let schedulesCache = [];
+  let departmentsCache = [];
+  let subjectsCache = [];
+  let activeLecturersCache = [];
+  let courseClassesCache = [];
+
+  const DOW_TO_DAY_KEY = { 2: 'th2', 3: 'th3', 4: 'th4', 5: 'th5', 6: 'th6', 7: 'th7', 8: 'cn' };
+  const DAY_KEY_TO_DOW = { th2: 2, th3: 3, th4: 4, th5: 5, th6: 6, th7: 7, cn: 8 };
+
+  async function apiJson(url, options = {}) {
+    const res = await window.UniAuth.authFetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || 'Thao tác thất bại');
+    }
+    return data;
+  }
+
   function syncDateState(newDate) {
     currentSelectedDate = new Date(newDate.getFullYear(), newDate.getMonth(), newDate.getDate());
     currentSelectedYear = currentSelectedDate.getFullYear();
@@ -17,58 +35,118 @@
     currentSelectedDayLabel = window.UniStore.formatShortDayLabel(currentSelectedDate);
   }
 
+  function mapScheduleItem(s) {
+    const periods = (s.fromPeriod && s.toPeriod) ? `${s.fromPeriod} - ${s.toPeriod}` : (s.type === 'exam' ? 'Ca thi' : '—');
+    const timeRange = (s.startTime && s.endTime) ? `${s.startTime} - ${s.endTime}` : (s.startTime || '');
+    const dateRange = (s.type === 'regular_class' && s.startDate && s.endDate)
+      ? `${window.UniStore.formatVNStandardDate(s.startDate)} đến ${window.UniStore.formatVNStandardDate(s.endDate)}`
+      : '';
+    return {
+      ...s,
+      course: s.subjectName || '—',
+      classSection: s.courseClassCode || '',
+      dept: s.departmentName || '',
+      teacher: s.lecturerName || 'Chưa phân công',
+      teacher2: s.proctor2LecturerName || '',
+      periods,
+      timeRange,
+      dateRange,
+      dayKey: s.dayOfWeek ? (DOW_TO_DAY_KEY[s.dayOfWeek] || 'th2') : null,
+      examDuration: s.examDurationMinutes ? `${s.examDurationMinutes} phút` : '90 phút'
+    };
+  }
+
+  async function loadSchedulesData() {
+    try {
+      const [schedules, depts, subjects, lecturers, courseClasses] = await Promise.all([
+        apiJson('/admin/schedules'),
+        apiJson('/admin/departments'),
+        apiJson('/admin/subjects'),
+        apiJson('/admin/lecturers?activeOnly=true'),
+        apiJson('/admin/course-classes')
+      ]);
+      schedulesCache = (Array.isArray(schedules) ? schedules : []).map(mapScheduleItem);
+      departmentsCache = Array.isArray(depts) ? depts : [];
+      subjectsCache = Array.isArray(subjects) ? subjects : [];
+      activeLecturersCache = Array.isArray(lecturers) ? lecturers : [];
+      courseClassesCache = Array.isArray(courseClasses) ? courseClasses : [];
+      renderScheduleUI();
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
+  }
+
   function getSchedulesForDate(dateObj) {
-    const st = window.UniStore.getState();
     const iso = window.UniStore.toISODate(dateObj);
     const dayKey = window.UniStore.getDayKeyFromDate(dateObj);
-    const targetTime = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
     const results = [];
 
-    st.schedulesData.forEach(s => {
-      if (s.type !== 'regular_class' && s.dateStr && s.dateStr === iso) {
-        results.push(s);
-        return;
-      }
-      const isRegular = s.type === 'regular_class' || (s.type === 'canceled' && s.originalType === 'regular_class');
-      if (isRegular && s.dayKey === dayKey) {
-        let inRange = true;
-        if (s.dateRange) {
-          const delim = s.dateRange.includes('đến') ? 'đến' : ' - ';
-          const p = s.dateRange.split(delim).map(x => x.trim());
-          if (p.length === 2) {
-            const sd = window.UniStore.parseVNDateToObj(p[0]);
-            const ed = window.UniStore.parseVNDateToObj(p[1]);
-            if (sd && ed) inRange = targetTime >= sd.getTime() && targetTime <= ed.getTime();
-          }
-        }
-        if (inRange) {
-          if (Array.isArray(s.canceledDates) && s.canceledDates.includes(iso)) {
+    schedulesCache.forEach(s => {
+      if (s.type !== 'regular_class') {
+        if (s.startDate === iso) {
+          if (s.status === 'canceled') {
             results.push({
               ...s,
+              originalType: s.type,
               type: 'canceled',
-              dateStr: iso,
-              status: 'Đã báo hủy buổi này',
-              canceledReason: (s.canceledReasons && s.canceledReasons[iso]) || 'Lịch học buổi này đã được báo hủy.'
+              canceledReason: 'Lịch đã được báo hủy.'
             });
           } else {
             results.push(s);
           }
         }
+        return;
+      }
+
+      if (s.dayKey === dayKey) {
+        const inRange = (!s.startDate || iso >= s.startDate) && (!s.endDate || iso <= s.endDate);
+        if (!inRange) return;
+        if (s.status === 'canceled' || (Array.isArray(s.canceledDates) && s.canceledDates.includes(iso))) {
+          results.push({
+            ...s,
+            originalType: 'regular_class',
+            type: 'canceled',
+            canceledReason: (s.canceledReasons && s.canceledReasons[iso]) || 'Lịch học buổi này đã được báo hủy.'
+          });
+        } else {
+          results.push(s);
+        }
       }
     });
+
     return results;
   }
 
+  function isScheduleOccurrencePast(s, dateObj) {
+    const occIso = window.UniStore.toISODate(dateObj);
+    const todayIso = window.UniStore.getRealTodayISO();
+    if (occIso < todayIso) return true;
+    if (occIso > todayIso) return false;
+    if (!s || !s.endTime) return false;
+    const parts = String(s.endTime).split(':');
+    if (parts.length < 2) return false;
+    const endMins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    return window.UniStore.getCurrentMinutesOfDay() > endMins;
+  }
+
   function buildScheduleCardHTML(s) {
+    const isPast = isScheduleOccurrencePast(s, currentSelectedDate);
+    const pastCardClass = isPast ? ' is-past-schedule' : '';
+    const pastBadge = isPast
+      ? '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-1"><i class="bi bi-lock-fill me-1"></i>Đã qua — Đã khóa</span>'
+      : '';
+    const disAttr = isPast ? 'disabled title="Lịch đã qua — Đã khóa thao tác"' : '';
+
     if (s.type === 'canceled') {
       return `
-        <div class="schedule-item-card type-canceled">
+        <div class="schedule-item-card type-canceled${pastCardClass}">
           <div class="schedule-card-inner">
             <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
-              <span class="badge-schedule-canceled"><i class="bi bi-x-circle-fill"></i> Đã hủy lịch</span>
+              <div><span class="badge-schedule-canceled"><i class="bi bi-x-circle-fill"></i> Đã hủy lịch</span>${pastBadge}</div>
               <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm btn-light text-secondary p-1 px-2" title="Chỉnh sửa / Khôi phục" onclick="window.editSchedule('${s.id}')"><i class="bi bi-pencil"></i></button>
-                <button class="btn btn-sm btn-light text-danger p-1 px-2" title="Xóa vĩnh viễn" onclick="window.deleteSchedule('${s.id}')"><i class="bi bi-trash"></i></button>
+                <button class="btn btn-sm btn-schedule-restore px-2 py-1" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Khôi phục buổi học'}" onclick="window.restoreSchedule(${s.id})"><i class="bi bi-arrow-counterclockwise me-1"></i>Khôi phục</button>
+                <button class="btn btn-sm btn-light text-secondary p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Chỉnh sửa'}" onclick="window.editSchedule(${s.id})"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-light text-danger p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Xóa vĩnh viễn'}" onclick="window.deleteSchedule(${s.id})"><i class="bi bi-trash"></i></button>
                 <i class="bi bi-calendar-x text-danger fs-5 ms-1"></i>
               </div>
             </div>
@@ -77,6 +155,7 @@
               <div class="col-md-6">
                 <div class="schedule-info-row"><span class="schedule-info-label">Tiết dự kiến:</span><span class="schedule-info-val">${s.periods}</span></div>
                 <div class="schedule-info-row"><span class="schedule-info-label">Giờ:</span><span class="schedule-info-val">${s.timeRange}</span></div>
+                ${s.classSection ? `<div class="schedule-info-row"><span class="schedule-info-label">Lớp học phần:</span><span class="schedule-info-val"><span class="badge bg-light text-dark border">${s.classSection}</span></span></div>` : ''}
               </div>
               <div class="col-md-6">
                 <div class="schedule-info-row"><span class="schedule-info-label">Phòng:</span><span class="schedule-info-val">${s.room}</span></div>
@@ -92,15 +171,15 @@
     if (s.type === 'exam') {
       const proctorText = s.teacher2 ? `${s.teacher} &bull; ${s.teacher2}` : s.teacher;
       return `
-        <div class="schedule-item-card type-exam">
+        <div class="schedule-item-card type-exam${pastCardClass}">
           <div class="schedule-card-inner">
             <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
-              <span class="badge-schedule-exam"><i class="bi bi-circle-fill"></i> Lịch thi</span>
+              <div><span class="badge-schedule-exam"><i class="bi bi-circle-fill"></i> Lịch thi</span>${pastBadge}</div>
               <div class="d-flex align-items-center gap-2">
-                <button class="btn btn-sm btn-schedule-cancel px-2 py-1" title="Báo hủy lịch" onclick="window.cancelSchedule('${s.id}')"><i class="bi bi-calendar-x me-1"></i>Hủy lịch</button>
-                <button class="btn btn-sm btn-light text-secondary p-1 px-2" title="Chỉnh sửa" onclick="window.editSchedule('${s.id}')"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-schedule-cancel px-2 py-1" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Báo hủy lịch'}" onclick="window.cancelSchedule(${s.id})"><i class="bi bi-calendar-x me-1"></i>Hủy lịch</button>
+                <button class="btn btn-sm btn-light text-secondary p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Chỉnh sửa'}" onclick="window.editSchedule(${s.id})"><i class="bi bi-pencil"></i></button>
                 <span class="vr text-muted opacity-25"></span>
-                <button class="btn btn-sm btn-light text-danger p-1 px-2" title="Xóa vĩnh viễn" onclick="window.deleteSchedule('${s.id}')"><i class="bi bi-trash"></i></button>
+                <button class="btn btn-sm btn-light text-danger p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Xóa vĩnh viễn'}" onclick="window.deleteSchedule(${s.id})"><i class="bi bi-trash"></i></button>
                 <i class="bi bi-journal-check text-success fs-5 ms-1"></i>
               </div>
             </div>
@@ -112,7 +191,7 @@
                 <div class="schedule-info-row"><span class="schedule-info-label">Hình thức:</span><span class="schedule-info-val">${s.examFormat || 'Tự luận'}</span></div>
               </div>
               <div class="col-md-6">
-                <div class="schedule-info-row"><span class="schedule-info-label">Phòng thi:</span><span class="schedule-info-val text-danger">${s.room}</span></div>
+                <div class="schedule-info-row"><span class="schedule-info-label">Phòng thi:</span><span class="schedule-info-val text-danger">${s.room} (${s.building})</span></div>
                 <div class="schedule-info-row"><span class="schedule-info-label">Giám thị:</span><span class="schedule-info-val">${proctorText}</span></div>
                 ${s.classSection ? `<div class="schedule-info-row"><span class="schedule-info-label">Lớp học phần:</span><span class="schedule-info-val"><span class="badge bg-light text-dark border">${s.classSection}</span></span></div>` : ''}
               </div>
@@ -130,18 +209,21 @@
       'attendance',
       `?course=${encodeURIComponent(s.course)}&date=${encodeURIComponent(window.UniStore.toISODate(currentSelectedDate))}&periods=${encodeURIComponent(s.periods || '')}`
     );
+    const attBtnHTML = isPast
+      ? `<button type="button" class="btn btn-sm btn-light text-muted p-1 px-2 disabled" disabled title="Lịch đã qua — Đã khóa điểm danh"><i class="bi bi-lock-fill me-1"></i> Điểm danh</button>`
+      : `<a href="${attUrl}" class="btn btn-sm btn-light text-primary p-1 px-2" title="Điểm danh QR"><i class="bi bi-qr-code-scan me-1"></i> Điểm danh</a>`;
 
     return `
-      <div class="schedule-item-card type-class">
+      <div class="schedule-item-card type-class${pastCardClass}">
         <div class="schedule-card-inner">
           <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
-            ${badgeHTML}
+            <div>${badgeHTML}${pastBadge}</div>
             <div class="d-flex align-items-center gap-2">
-              <a href="${attUrl}" class="btn btn-sm btn-light text-primary p-1 px-2" title="Điểm danh QR"><i class="bi bi-qr-code-scan me-1"></i> Điểm danh</a>
-              <button class="btn btn-sm btn-schedule-cancel px-2 py-1" title="Báo hủy lịch" onclick="window.cancelSchedule('${s.id}')"><i class="bi bi-calendar-x me-1"></i>Hủy lịch</button>
-              <button class="btn btn-sm btn-light text-secondary p-1 px-2" title="Chỉnh sửa" onclick="window.editSchedule('${s.id}')"><i class="bi bi-pencil"></i></button>
+              ${attBtnHTML}
+              <button class="btn btn-sm btn-schedule-cancel px-2 py-1" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Báo hủy lịch'}" onclick="window.cancelSchedule(${s.id})"><i class="bi bi-calendar-x me-1"></i>Hủy lịch</button>
+              <button class="btn btn-sm btn-light text-secondary p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Chỉnh sửa'}" onclick="window.editSchedule(${s.id})"><i class="bi bi-pencil"></i></button>
               <span class="vr text-muted opacity-25"></span>
-              <button class="btn btn-sm btn-light text-danger p-1 px-2" title="Xóa vĩnh viễn" onclick="window.deleteSchedule('${s.id}')"><i class="bi bi-trash"></i></button>
+              <button class="btn btn-sm btn-light text-danger p-1 px-2" ${disAttr} title="${isPast ? 'Lịch đã qua — Đã khóa' : 'Xóa vĩnh viễn'}" onclick="window.deleteSchedule(${s.id})"><i class="bi bi-trash"></i></button>
               <i class="bi bi-calendar3 text-muted fs-5 ms-1"></i>
             </div>
           </div>
@@ -153,7 +235,7 @@
               ${s.classSection ? `<div class="schedule-info-row"><span class="schedule-info-label">Lớp học phần:</span><span class="schedule-info-val"><span class="badge bg-light text-dark border">${s.classSection}</span></span></div>` : ''}
             </div>
             <div class="col-md-6">
-              <div class="schedule-info-row"><span class="schedule-info-label">Phòng:</span><span class="schedule-info-val text-primary">${s.room}</span></div>
+              <div class="schedule-info-row"><span class="schedule-info-label">Phòng:</span><span class="schedule-info-val text-primary">${s.room} (${s.building})</span></div>
               <div class="schedule-info-row"><span class="schedule-info-label">Giảng viên:</span><span class="schedule-info-val">${s.teacher}</span></div>
               ${s.dateRange ? `<div class="schedule-info-row"><span class="schedule-info-label">Thời gian:</span><span class="schedule-info-val">${s.dateRange}</span></div>` : ''}
             </div>
@@ -174,7 +256,6 @@
       btn.classList.toggle('active', parseInt(btn.getAttribute('data-month'), 10) === currentSelectedMonth);
     });
 
-    // Week Day Strip
     const dayOfWeek = currentSelectedDate.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     const mondayDate = new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate() + diffToMonday);
@@ -275,9 +356,12 @@
   }
 
   window.cancelSchedule = function (id) {
-    const st = window.UniStore.getState();
-    const item = st.schedulesData.find(s => s.id === id);
+    const item = schedulesCache.find(s => s.id === id);
     if (!item) return;
+    if (isScheduleOccurrencePast(item, currentSelectedDate)) {
+      window.UniStore.showToast('Buổi học / thi đã qua thời gian diễn ra, đã khóa thao tác.', 'warning');
+      return;
+    }
     const activeIso = window.UniStore.toISODate(currentSelectedDate);
     const activeDateFormatted = window.UniStore.formatShortDayMonth(activeIso);
     const isRegular = item.type === 'regular_class';
@@ -295,30 +379,50 @@
       confirmButtonText: 'Đồng ý, hủy lịch!',
       cancelButtonText: 'Không, giữ lại!',
       reverseButtons: true
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
-        if (isRegular) {
-          if (!Array.isArray(item.canceledDates)) item.canceledDates = [];
-          if (!item.canceledDates.includes(activeIso)) item.canceledDates.push(activeIso);
-          if (!item.canceledReasons || typeof item.canceledReasons !== 'object') item.canceledReasons = {};
-          item.canceledReasons[activeIso] = result.value ? result.value.trim() : 'Lịch học buổi này đã được báo hủy.';
-        } else {
-          item.originalType = item.type;
-          item.type = 'canceled';
-          item.status = 'Đã báo hủy';
-          item.canceledReason = result.value ? result.value.trim() : 'Lịch đã được hủy theo thông báo của Đào tạo.';
+        try {
+          await apiJson(`/admin/schedules/${id}/cancel-date`, {
+            method: 'POST',
+            body: JSON.stringify({
+              canceledDate: activeIso,
+              reason: result.value ? result.value.trim() : ''
+            })
+          });
+          await loadSchedulesData();
+          window.UniStore.showToast('Đã hủy lịch!');
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
         }
-        window.UniStore.saveState();
-        renderScheduleUI();
-        window.UniStore.showToast('Đã hủy lịch!');
       }
     });
   };
 
+  window.restoreSchedule = async function (id) {
+    const item = schedulesCache.find(s => s.id === id);
+    if (item && isScheduleOccurrencePast(item, currentSelectedDate)) {
+      window.UniStore.showToast('Buổi học / thi đã qua thời gian diễn ra, đã khóa thao tác.', 'warning');
+      return;
+    }
+    const activeIso = window.UniStore.toISODate(currentSelectedDate);
+    try {
+      await apiJson(`/admin/schedules/${id}/cancel-date?date=${encodeURIComponent(activeIso)}`, {
+        method: 'DELETE'
+      });
+      await loadSchedulesData();
+      window.UniStore.showToast('Đã khôi phục buổi học!');
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
+  };
+
   window.deleteSchedule = function (id) {
-    const st = window.UniStore.getState();
-    const item = st.schedulesData.find(s => s.id === id);
+    const item = schedulesCache.find(s => s.id === id);
     if (!item) return;
+    if (isScheduleOccurrencePast(item, currentSelectedDate)) {
+      window.UniStore.showToast('Lịch đã qua thời gian diễn ra, không thể xóa.', 'warning');
+      return;
+    }
     window.UniStore.getSwalBootstrap().fire({
       title: 'Xóa vĩnh viễn lịch này?',
       text: `Bạn có chắc chắn muốn xóa lịch "${item.course}"?`,
@@ -327,12 +431,15 @@
       confirmButtonText: 'Có, xóa ngay!',
       cancelButtonText: 'Hủy',
       reverseButtons: true
-    }).then((result) => {
+    }).then(async (result) => {
       if (result.isConfirmed) {
-        st.schedulesData = st.schedulesData.filter(s => s.id !== id);
-        window.UniStore.saveState();
-        renderScheduleUI();
-        window.UniStore.showToast('Đã xóa lịch thành công!');
+        try {
+          await apiJson(`/admin/schedules/${id}`, { method: 'DELETE' });
+          await loadSchedulesData();
+          window.UniStore.showToast('Đã xóa lịch thành công!');
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
+        }
       }
     });
   };
@@ -456,17 +563,11 @@
       }
     }
 
-    function populateCourseClassQuickSelect(preselectedCode = '') {
-      const st = window.UniStore.getState();
+    function populateCourseClassQuickSelect(preselectedId = '') {
       if (!modalCourseClassSelect) return;
       modalCourseClassSelect.innerHTML = '<option value="">-- Tự chọn thủ công bên dưới hoặc chọn Lớp học phần --</option>' +
-        st.courseClassesData.map(cc => `<option value="${cc.id}">${cc.code} — ${cc.course} (${cc.teacher} • ${(cc.studentMssvs || []).length} SV)</option>`).join('');
-      if (preselectedCode) {
-        const matched = st.courseClassesData.find(cc => cc.code === preselectedCode);
-        modalCourseClassSelect.value = matched ? matched.id : '';
-      } else {
-        modalCourseClassSelect.value = '';
-      }
+        courseClassesCache.map(cc => `<option value="${cc.id}">${cc.code} — ${cc.subjectName} (${cc.lecturerName || 'Chưa phân công'} • ${cc.studentCount} SV)</option>`).join('');
+      modalCourseClassSelect.value = preselectedId ? String(preselectedId) : '';
     }
 
     function populateDeptChildren(deptId, prefill = {}) {
@@ -479,35 +580,36 @@
         if (classSectionSelect) { classSectionSelect.disabled = true; classSectionSelect.innerHTML = '<option value="" selected disabled>-- Vui lòng chọn Khoa trước --</option>'; }
         return;
       }
-      const st = window.UniStore.getState();
-      const deptObj = st.departmentsData.find(d => d.id === deptId);
-      const deptName = deptObj ? deptObj.name : '';
 
-      const courses = [...new Set([...st.subjectsData.filter(s => s.dept === deptName).map(s => s.name), ...st.courseClassesData.filter(c => c.dept === deptName).map(c => c.course), ...(prefill.course ? [prefill.course] : [])])];
-      const teachers = [...new Set([...window.UniStore.getSystemTeachersList(), ...(prefill.teacher ? [prefill.teacher] : [])])];
-      const sections = [...new Set([...st.courseClassesData.filter(c => c.dept === deptName).map(c => c.code), ...(prefill.classSection ? [prefill.classSection] : [])])];
+      const deptSubjects = subjectsCache.filter(s => String(s.departmentId) === String(deptId));
+      const deptLecturers = activeLecturersCache.filter(l => String(l.departmentId) === String(deptId));
+      const deptCourseClasses = courseClassesCache.filter(c => String(c.departmentId) === String(deptId));
 
       courseSelect.disabled = false;
-      courseSelect.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' + courses.map(c => `<option value="${c}">${c}</option>`).join('');
-      courseSelect.value = prefill.course || '';
+      courseSelect.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
+        deptSubjects.map(s => `<option value="${s.id}">${s.code} — ${s.name}</option>`).join('');
+      courseSelect.value = prefill.subjectId ? String(prefill.subjectId) : '';
       clearErr(courseSelect, 'errorCourse');
 
       teacherSelect.disabled = false;
-      teacherSelect.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' + teachers.map(t => `<option value="${t}">${t}</option>`).join('');
-      teacherSelect.value = prefill.teacher || '';
+      teacherSelect.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
+        deptLecturers.map(t => `<option value="${t.id}">${t.fullName} (${t.code})</option>`).join('');
+      teacherSelect.value = prefill.lecturerId ? String(prefill.lecturerId) : '';
       clearErr(teacherSelect, 'errorTeacher');
 
       if (teacher2Select) {
         teacher2Select.disabled = false;
-        teacher2Select.innerHTML = '<option value="" selected disabled>-- Chọn Giám thị 2 --</option>' + teachers.map(t => `<option value="${t}">${t}</option>`).join('');
-        teacher2Select.value = prefill.teacher2 || '';
+        teacher2Select.innerHTML = '<option value="" selected disabled>-- Chọn Giám thị 2 --</option>' +
+          deptLecturers.map(t => `<option value="${t.id}">${t.fullName} (${t.code})</option>`).join('');
+        teacher2Select.value = prefill.proctor2LecturerId ? String(prefill.proctor2LecturerId) : '';
         clearErr(teacher2Select, 'errorTeacher2');
       }
 
       if (classSectionSelect) {
         classSectionSelect.disabled = false;
-        classSectionSelect.innerHTML = '<option value="" selected disabled>-- Chọn Lớp học phần --</option>' + sections.map(sec => `<option value="${sec}">${sec}</option>`).join('');
-        classSectionSelect.value = prefill.classSection || '';
+        classSectionSelect.innerHTML = '<option value="" selected disabled>-- Chọn Lớp học phần --</option>' +
+          deptCourseClasses.map(cc => `<option value="${cc.id}">${cc.code} — ${cc.subjectName}</option>`).join('');
+        classSectionSelect.value = prefill.courseClassId ? String(prefill.courseClassId) : '';
         clearErr(classSectionSelect, 'errorClassSection');
       }
     }
@@ -540,10 +642,9 @@
       timeGroupSpecific?.classList.add('d-none');
       examOnlyFields.forEach(el => el.classList.add('d-none'));
 
-      const st = window.UniStore.getState();
       populateCourseClassQuickSelect('');
       deptSelect.innerHTML = '<option value="" selected disabled>-- Chọn Khoa / Viện --</option>' +
-        st.departmentsData.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
       deptSelect.value = '';
       populateDeptChildren('');
 
@@ -555,79 +656,81 @@
       if (regularDaySelect) regularDaySelect.value = '';
       if (regularFromPeriod) { regularFromPeriod.innerHTML = buildPeriodOptions('-- Từ tiết --', 1); regularFromPeriod.value = ''; }
       if (regularToPeriod) { regularToPeriod.innerHTML = '<option value="" selected disabled>-- Chọn Từ tiết trước --</option>'; regularToPeriod.disabled = true; }
-      if (regularTimeDisplay) regularTimeDisplay.value = '-- : --';
-      if (regularStartDate) { regularStartDate.value = ''; delete regularStartDate.dataset.iso; }
-      if (regularEndDate) { regularEndDate.value = ''; delete regularEndDate.dataset.iso; }
+      if (regularTimeDisplay) regularTimeDisplay.innerText = '';
+      if (regularStartDate) regularStartDate.value = '';
+      if (regularEndDate) regularEndDate.value = '';
       if (specificDate) specificDate.value = '';
       if (makeupFromPeriod) { makeupFromPeriod.innerHTML = buildPeriodOptions('-- Từ tiết --', 1); makeupFromPeriod.value = ''; }
       if (makeupToPeriod) { makeupToPeriod.innerHTML = '<option value="" selected disabled>-- Chọn Từ tiết trước --</option>'; makeupToPeriod.disabled = true; }
-      if (makeupTimeDisplay) makeupTimeDisplay.value = '-- : --';
-      if (hourInput) hourInput.value = '';
-      if (minuteInput) minuteInput.value = '';
-      if (previewBadge) previewBadge.innerText = '--h--';
-      if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu &amp; Thêm Lịch';
+      if (makeupTimeDisplay) makeupTimeDisplay.innerText = '';
+      if (hourInput) hourInput.value = '07';
+      if (minuteInput) minuteInput.value = '30';
+      if (previewBadge) previewBadge.innerText = '07:30 - 09:00';
+      if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Lịch';
     }
 
     window.editSchedule = function (id) {
-      const st = window.UniStore.getState();
-      const item = st.schedulesData.find(s => s.id === id);
+      const item = schedulesCache.find(s => s.id === id);
       if (!item || !modalEl) return;
+      if (isScheduleOccurrencePast(item, currentSelectedDate)) {
+        window.UniStore.showToast('Lịch đã qua thời gian diễn ra, không thể chỉnh sửa.', 'warning');
+        return;
+      }
       isOpeningForEdit = true;
       resetModalState();
       editingScheduleId = id;
       if (modalTitleEl) modalTitleEl.innerText = 'Chỉnh Sửa Lịch Học / Lịch Thi';
 
-      const editType = item.type === 'canceled' ? (item.originalType || 'regular_class') : item.type;
-      applyScheduleTypeUI(editType);
-      populateCourseClassQuickSelect(item.classSection || '');
+      applyScheduleTypeUI(item.type);
+      populateCourseClassQuickSelect(item.courseClassId || '');
 
-      const matchedDept = st.departmentsData.find(d => d.name === item.dept) || st.departmentsData[0];
-      const deptId = matchedDept ? matchedDept.id : 'cntt';
-      deptSelect.value = deptId;
-      populateDeptChildren(deptId, { course: item.course, teacher: item.teacher, teacher2: item.teacher2 || '', classSection: item.classSection || '' });
+      deptSelect.value = item.departmentId ? String(item.departmentId) : '';
+      populateDeptChildren(item.departmentId, {
+        subjectId: item.subjectId,
+        lecturerId: item.lecturerId,
+        proctor2LecturerId: item.proctor2LecturerId,
+        courseClassId: item.courseClassId
+      });
 
       const matchedBld = window.UniStore.MOCK_INFRA.buildings.find(b => b.name === item.building) || window.UniStore.MOCK_INFRA.buildings[0];
       const bldId = matchedBld ? matchedBld.id : 'toa_a';
       buildingSelect.value = bldId;
       populateBuildingRooms(bldId, item.room);
 
-      if (editType === 'regular_class') {
-        if (regularDaySelect && item.dayLabel) regularDaySelect.value = item.dayLabel;
-        const pNums = (item.periods || '').match(/\d+/g);
-        if (pNums && pNums.length >= 2) {
-          regularFromPeriod.value = pNums[0];
-          regularToPeriod.innerHTML = buildPeriodOptions('-- Đến tiết --', parseInt(pNums[0], 10));
+      if (item.type === 'regular_class') {
+        if (regularDaySelect && item.dayOfWeek) regularDaySelect.value = String(item.dayOfWeek);
+        if (item.fromPeriod && item.toPeriod) {
+          regularFromPeriod.value = String(item.fromPeriod);
+          regularToPeriod.innerHTML = buildPeriodOptions('-- Đến tiết --', item.fromPeriod);
           regularToPeriod.disabled = false;
-          regularToPeriod.value = pNums[1];
-          regularTimeDisplay.value = `${PERIOD_TIMES[pNums[0]].start} - ${PERIOD_TIMES[pNums[1]].end}`;
+          regularToPeriod.value = String(item.toPeriod);
+          regularTimeDisplay.innerText = `Khung giờ: ${PERIOD_TIMES[item.fromPeriod].start} - ${PERIOD_TIMES[item.toPeriod].end}`;
         }
-        if (item.dateRange) {
-          const parts = item.dateRange.split(item.dateRange.includes('đến') ? 'đến' : ' - ').map(x => x.trim());
-          if (parts.length === 2) {
-            const sd = window.UniStore.parseVNDateToObj(parts[0]);
-            const ed = window.UniStore.parseVNDateToObj(parts[1]);
-            if (sd && regularStartDate) { regularStartDate.dataset.iso = window.UniStore.toISODate(sd); regularStartDate.value = window.UniStore.formatVNDate(sd); }
-            if (ed && regularEndDate) { regularEndDate.dataset.iso = window.UniStore.toISODate(ed); regularEndDate.value = window.UniStore.formatVNDate(ed); }
-          }
-        }
-      } else if (editType === 'makeup_class') {
-        if (specificDate && item.dateStr) specificDate.value = item.dateStr;
-        const pNums = (item.periods || '').match(/\d+/g);
-        if (pNums && pNums.length >= 2) {
-          makeupFromPeriod.value = pNums[0];
-          makeupToPeriod.innerHTML = buildPeriodOptions('-- Đến tiết --', parseInt(pNums[0], 10));
+        if (regularStartDate && item.startDate) regularStartDate.value = item.startDate;
+        if (regularEndDate && item.endDate) regularEndDate.value = item.endDate;
+      } else if (item.type === 'makeup_class') {
+        if (specificDate && item.startDate) specificDate.value = item.startDate;
+        if (item.fromPeriod && item.toPeriod) {
+          makeupFromPeriod.value = String(item.fromPeriod);
+          makeupToPeriod.innerHTML = buildPeriodOptions('-- Đến tiết --', item.fromPeriod);
           makeupToPeriod.disabled = false;
-          makeupToPeriod.value = pNums[1];
-          makeupTimeDisplay.value = `${PERIOD_TIMES[pNums[0]].start} - ${PERIOD_TIMES[pNums[1]].end}`;
+          makeupToPeriod.value = String(item.toPeriod);
+          makeupTimeDisplay.innerText = `Khung giờ: ${PERIOD_TIMES[item.fromPeriod].start} - ${PERIOD_TIMES[item.toPeriod].end}`;
         }
       } else {
-        if (specificDate && item.dateStr) specificDate.value = item.dateStr;
-        const m = (item.timeRange || '').match(/(\d{1,2})h(\d{2})/);
-        if (m && hourInput && minuteInput) {
-          hourInput.value = m[1];
-          minuteInput.value = m[2];
-          if (previewBadge) previewBadge.innerText = `${m[1].padStart(2, '0')}h${m[2]}`;
+        if (specificDate && item.startDate) specificDate.value = item.startDate;
+        if (item.startTime) {
+          const parts = item.startTime.split(':');
+          if (hourInput && minuteInput && parts.length === 2) {
+            hourInput.value = parseInt(parts[0], 10);
+            minuteInput.value = parseInt(parts[1], 10);
+          }
+          if (previewBadge) previewBadge.innerText = `${item.startTime} - ${item.endTime || ''}`;
         }
+        const fmtEl = document.getElementById('modalExamFormat');
+        const durEl = document.getElementById('modalExamDuration');
+        if (fmtEl && item.examFormat) fmtEl.value = item.examFormat;
+        if (durEl && item.examDurationMinutes) durEl.value = String(item.examDurationMinutes);
       }
 
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Thay Đổi';
@@ -642,15 +745,15 @@
     typeBtns.forEach(btn => btn.addEventListener('click', () => applyScheduleTypeUI(btn.getAttribute('data-type'))));
 
     modalCourseClassSelect?.addEventListener('change', () => {
-      const st = window.UniStore.getState();
-      const cc = st.courseClassesData.find(x => x.id === modalCourseClassSelect.value);
+      const cc = courseClassesCache.find(x => String(x.id) === String(modalCourseClassSelect.value));
       if (!cc) return;
-      const matchedDept = st.departmentsData.find(d => d.name === cc.dept) || st.departmentsData[0];
-      if (matchedDept) {
-        deptSelect.value = matchedDept.id;
-        clearErr(deptSelect, 'errorDept');
-        populateDeptChildren(matchedDept.id, { course: cc.course, teacher: cc.teacher, classSection: cc.code });
-      }
+      deptSelect.value = String(cc.departmentId);
+      clearErr(deptSelect, 'errorDept');
+      populateDeptChildren(cc.departmentId, {
+        subjectId: cc.subjectId,
+        lecturerId: cc.lecturerId,
+        courseClassId: cc.id
+      });
     });
 
     deptSelect.addEventListener('change', () => {
@@ -669,36 +772,38 @@
         toEl.innerHTML = buildPeriodOptions('-- Đến tiết --', f);
         toEl.disabled = false;
         toEl.value = String(f);
-        if (displayEl) displayEl.value = `${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[f].end}`;
+        if (displayEl) displayEl.innerText = `Khung giờ: ${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[f].end}`;
       });
       toEl.addEventListener('change', () => {
         const f = parseInt(fromEl.value, 10);
         const t = parseInt(toEl.value, 10);
         if (displayEl && PERIOD_TIMES[f] && PERIOD_TIMES[t]) {
-          displayEl.value = `${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[t].end}`;
+          displayEl.innerText = `Khung giờ: ${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[t].end}`;
         }
       });
     }
     wirePeriodRange(regularFromPeriod, regularToPeriod, regularTimeDisplay);
     wirePeriodRange(makeupFromPeriod, makeupToPeriod, makeupTimeDisplay);
 
-    [hourInput, minuteInput].forEach(inp => inp?.addEventListener('input', () => {
-      const h = (hourInput.value || '').padStart(2, '0');
-      const m = (minuteInput.value || '').padStart(2, '0');
-      if (previewBadge) previewBadge.innerText = (hourInput.value && minuteInput.value) ? `${h}h${m}` : '--h--';
-    }));
+    function computeExamEndTime(startH, startM, durationMins) {
+      const total = startH * 60 + startM + durationMins;
+      const eh = Math.floor(total / 60) % 24;
+      const em = total % 60;
+      return `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+    }
 
-    // Simple native date picker fallback on regularStartDate / regularEndDate
-    [regularStartDate, regularEndDate].forEach(inp => {
-      if (!inp) return;
-      inp.removeAttribute('readonly');
-      inp.type = 'date';
-      inp.addEventListener('change', () => {
-        inp.dataset.iso = inp.value;
-      });
-    });
+    function updateExamPreview() {
+      const h = parseInt(hourInput?.value || '7', 10);
+      const m = parseInt(minuteInput?.value || '30', 10);
+      const dur = parseInt(document.getElementById('modalExamDuration')?.value || '90', 10);
+      const startStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      const endStr = computeExamEndTime(h, m, dur);
+      if (previewBadge) previewBadge.innerText = `${startStr} - ${endStr}`;
+    }
+    [hourInput, minuteInput].forEach(inp => inp?.addEventListener('input', updateExamPreview));
+    document.getElementById('modalExamDuration')?.addEventListener('change', updateExamPreview);
 
-    form?.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const invalidEls = [];
       if (!currentScheduleType) invalidEls.push(setErr(document.getElementById('scheduleTypeSelector'), 'errorScheduleType', 'Vui lòng chọn loại lịch'));
@@ -720,64 +825,63 @@
       }
       if (invalidEls.length > 0) return;
 
-      const st = window.UniStore.getState();
-      const deptName = st.departmentsData.find(d => d.id === deptSelect.value)?.name || '';
-      const bldName = window.UniStore.MOCK_INFRA.buildings.find(b => b.id === buildingSelect.value)?.name || '';
-      const dayMap = { 'Thứ 2': 'th2', 'Thứ 3': 'th3', 'Thứ 4': 'th4', 'Thứ 5': 'th5', 'Thứ 6': 'th6', 'Thứ 7': 'th7', 'Chủ Nhật': 'cn' };
+      const bldName = window.UniStore.MOCK_INFRA.buildings.find(b => b.id === buildingSelect.value)?.name || buildingSelect.value;
 
-      let payload = {
-        id: editingScheduleId || ('SCH_' + Date.now()),
+      const payload = {
+        courseClassId: classSectionSelect && classSectionSelect.value ? Number(classSectionSelect.value) : null,
+        subjectId: Number(courseSelect.value),
+        departmentId: Number(deptSelect.value),
+        lecturerId: Number(teacherSelect.value),
+        proctor2LecturerId: (currentScheduleType === 'exam' && teacher2Select && teacher2Select.value) ? Number(teacher2Select.value) : null,
         type: currentScheduleType,
-        course: courseSelect.value,
-        classSection: classSectionSelect ? classSectionSelect.value : '',
-        dept: deptName,
-        teacher: teacherSelect.value,
-        teacher2: currentScheduleType === 'exam' && teacher2Select ? teacher2Select.value : '',
-        room: roomSelect.value,
         building: bldName,
-        status: currentScheduleType === 'exam' ? 'Sắp thi' : 'Đang diễn ra'
+        room: roomSelect.value,
+        status: 'active'
       };
 
       if (currentScheduleType === 'regular_class') {
         const f = parseInt(regularFromPeriod.value, 10);
         const t = parseInt(regularToPeriod.value, 10);
-        payload.dayLabel = regularDaySelect.value;
-        payload.dayKey = dayMap[regularDaySelect.value] || 'th4';
-        payload.periods = `${f} - ${t}`;
-        payload.timeRange = `${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[t].end}`;
-        const sd = window.UniStore.parseVNDateToObj(regularStartDate.value);
-        const ed = window.UniStore.parseVNDateToObj(regularEndDate.value);
-        payload.dateRange = (sd && ed) ? `${window.UniStore.formatVNStandardDate(window.UniStore.toISODate(sd))} đến ${window.UniStore.formatVNStandardDate(window.UniStore.toISODate(ed))}` : '';
-        payload.dateStr = regularStartDate.value;
+        payload.dayOfWeek = parseInt(regularDaySelect.value, 10);
+        payload.fromPeriod = f;
+        payload.toPeriod = t;
+        payload.startTime = PERIOD_TIMES[f].start;
+        payload.endTime = PERIOD_TIMES[t].end;
+        payload.startDate = regularStartDate.value;
+        payload.endDate = regularEndDate.value;
       } else if (currentScheduleType === 'makeup_class') {
-        const f = parseInt(makeupFromPeriod.value, 10);
-        const t = parseInt(makeupToPeriod.value, 10);
-        const dObj = window.UniStore.parseVNDateToObj(specificDate.value);
-        payload.dateStr = specificDate.value;
-        payload.dayKey = dObj ? window.UniStore.getDayKeyFromDate(dObj) : 'th4';
-        payload.periods = `${f} - ${t}`;
-        payload.timeRange = `${PERIOD_TIMES[f].start} - ${PERIOD_TIMES[t].end}`;
+        const f = parseInt(makeupFromPeriod.value || '1', 10);
+        const t = parseInt(makeupToPeriod.value || String(f), 10);
+        payload.fromPeriod = f;
+        payload.toPeriod = t;
+        payload.startTime = PERIOD_TIMES[f].start;
+        payload.endTime = PERIOD_TIMES[t].end;
+        payload.startDate = specificDate.value;
+        payload.endDate = specificDate.value;
       } else {
-        const dObj = window.UniStore.parseVNDateToObj(specificDate.value);
-        payload.dateStr = specificDate.value;
-        payload.dayKey = dObj ? window.UniStore.getDayKeyFromDate(dObj) : 'th5';
-        payload.periods = 'Ca thi';
-        payload.timeRange = `${(hourInput.value || '12').padStart(2, '0')}h${(minuteInput.value || '30').padStart(2, '0')}`;
+        const h = parseInt(hourInput?.value || '7', 10);
+        const m = parseInt(minuteInput?.value || '30', 10);
+        const dur = parseInt(document.getElementById('modalExamDuration')?.value || '90', 10);
+        payload.startTime = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        payload.endTime = computeExamEndTime(h, m, dur);
+        payload.startDate = specificDate.value;
+        payload.endDate = specificDate.value;
         payload.examFormat = document.getElementById('modalExamFormat')?.value || 'Tự luận';
-        payload.examDuration = document.getElementById('modalExamDuration')?.value || '90 phút';
+        payload.examDurationMinutes = dur;
       }
 
-      if (editingScheduleId) {
-        const idx = st.schedulesData.findIndex(x => x.id === editingScheduleId);
-        if (idx !== -1) st.schedulesData[idx] = payload;
-      } else {
-        st.schedulesData.unshift(payload);
+      try {
+        if (editingScheduleId) {
+          await apiJson(`/admin/schedules/${editingScheduleId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+          await apiJson('/admin/schedules', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        await loadSchedulesData();
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+        window.UniStore.showToast(editingScheduleId ? 'Đã cập nhật lịch thành công!' : 'Đã thêm lịch mới thành công!');
+      } catch (err) {
+        window.UniStore.showToast(err.message, 'danger');
       }
-
-      window.UniStore.saveState();
-      renderScheduleUI();
-      bootstrap.Modal.getInstance(modalEl)?.hide();
-      window.UniStore.showToast(editingScheduleId ? 'Đã cập nhật lịch thành công!' : 'Đã thêm lịch mới thành công!');
     });
 
     resetModalState();
@@ -786,7 +890,6 @@
   document.addEventListener('DOMContentLoaded', () => {
     syncDateState(currentSelectedDate);
 
-    // Segmented Subviews [ Ngày | Tuần | Tháng ]
     document.querySelectorAll('#scheduleSegmentedNav .nav-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#scheduleSegmentedNav .nav-btn').forEach(b => b.classList.remove('active'));
@@ -797,12 +900,16 @@
       });
     });
 
-    // Month/Year Picker
     const pickerBtn = document.getElementById('monthYearPickerBtn');
     const pickerPopup = document.getElementById('monthYearPickerPopup');
-    pickerBtn?.addEventListener('click', (e) => { e.stopPropagation(); pickerPopup?.classList.toggle('show'); });
+    pickerBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pickerPopup?.classList.toggle('show');
+    });
     document.addEventListener('click', (e) => {
-      if (pickerPopup && !pickerPopup.contains(e.target) && e.target !== pickerBtn) pickerPopup.classList.remove('show');
+      if (pickerPopup && !pickerPopup.contains(e.target) && pickerBtn && !pickerBtn.contains(e.target)) {
+        pickerPopup.classList.remove('show');
+      }
     });
     document.getElementById('prevYearBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -824,7 +931,6 @@
       });
     });
 
-    // Week Day Strip & Prev/Next Week
     document.getElementById('prevWeekBtn')?.addEventListener('click', () => {
       syncDateState(new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate() - 7));
       renderScheduleUI();
@@ -844,7 +950,6 @@
       });
     });
 
-    // Day View Prev/Next
     document.getElementById('prevDayBtn')?.addEventListener('click', () => {
       syncDateState(new Date(currentSelectedDate.getFullYear(), currentSelectedDate.getMonth(), currentSelectedDate.getDate() - 1));
       renderScheduleUI();
@@ -855,6 +960,6 @@
     });
 
     initAddScheduleModal();
-    renderScheduleUI();
+    loadSchedulesData();
   });
 })(window);

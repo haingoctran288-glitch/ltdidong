@@ -1,16 +1,33 @@
-// UniStudent Admin - Subjects & Course Classes Page Controller
+// UniStudent Admin - Subjects & Course Classes Page Controller (REST API)
 (function (window) {
   'use strict';
+
+  let subjectsCache = [];
+  let courseClassesCache = [];
+  let departmentsCache = [];
+  let activeLecturersCache = [];
+  let activeStudentsCache = [];
+  let adminClassesCache = [];
 
   let currentTab = 'subjects';
   let editingSubjectId = null;
   let editingCourseClassId = null;
   let currentDetailCourseClassId = null;
-  let ccTempSelectedMssvs = new Set();
+  let ccTempSelectedIds = new Set();
+
   let currentSubjectPage = 1;
   let currentSubjectPageSize = 5;
   let currentCcPage = 1;
   let currentCcPageSize = 5;
+
+  async function apiJson(url, options = {}) {
+    const res = await window.UniAuth.authFetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || 'Thao tác thất bại');
+    }
+    return data;
+  }
 
   window.goToSubjectPage = function (p) {
     currentSubjectPage = p;
@@ -36,20 +53,54 @@
     document.getElementById('classesTabView')?.classList.toggle('d-none', !isClasses);
   }
 
+  function populateDeptFilter() {
+    const subjDeptF = document.getElementById('subjectDeptFilter');
+    if (subjDeptF) {
+      const prev = subjDeptF.value || 'all';
+      subjDeptF.innerHTML = '<option value="all">Tất cả Khoa phụ trách</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      subjDeptF.value = prev;
+    }
+  }
+
+  async function loadAllCoursesData() {
+    try {
+      const [subjects, classes, depts, lecturers, students, adminClasses] = await Promise.all([
+        apiJson('/admin/subjects'),
+        apiJson('/admin/course-classes'),
+        apiJson('/admin/departments'),
+        apiJson('/admin/lecturers?activeOnly=true'),
+        apiJson('/admin/students?status=active'),
+        apiJson('/admin/administrative-classes')
+      ]);
+      subjectsCache = Array.isArray(subjects) ? subjects : [];
+      courseClassesCache = Array.isArray(classes) ? classes : [];
+      departmentsCache = Array.isArray(depts) ? depts : [];
+      activeLecturersCache = Array.isArray(lecturers) ? lecturers : [];
+      activeStudentsCache = Array.isArray(students) ? students : [];
+      adminClassesCache = Array.isArray(adminClasses) ? adminClasses : [];
+
+      populateDeptFilter();
+      renderSubjectsTable();
+      renderCourseClassesTable();
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
+  }
+
   function renderSubjectsTable() {
     const tbody = document.getElementById('subjectsTableBody');
     const countBadge = document.getElementById('subjectCountBadge');
     if (!tbody) return;
 
-    const st = window.UniStore.getState();
-    if (countBadge) countBadge.innerText = st.subjectsData.length;
+    if (countBadge) countBadge.innerText = subjectsCache.length;
 
     const query = (document.getElementById('subjectSearchInput')?.value || '').trim().toLowerCase();
     const deptVal = document.getElementById('subjectDeptFilter')?.value || 'all';
 
-    const filtered = st.subjectsData.filter(sb => {
-      const matchDept = deptVal === 'all' || sb.dept === deptVal;
-      const matchQuery = !query || sb.code.toLowerCase().includes(query) || sb.name.toLowerCase().includes(query);
+    const filtered = subjectsCache.filter(sb => {
+      const matchDept = deptVal === 'all' || String(sb.departmentId) === deptVal;
+      const matchQuery = !query || (sb.code || '').toLowerCase().includes(query) || (sb.name || '').toLowerCase().includes(query);
       return matchDept && matchQuery;
     });
 
@@ -78,18 +129,17 @@
         <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1">${sb.code}</span></td>
         <td><div class="fw-bold text-dark">${sb.name}</div></td>
         <td class="text-center"><span class="badge bg-light text-dark border">${sb.credits} TC</span></td>
-        <td class="small text-secondary">${sb.dept}</td>
+        <td class="small text-secondary">${sb.departmentName || '—'}</td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa môn học" onclick="window.openEditSubjectModal('${sb.id}')"><i class="bi bi-pencil-square me-1"></i>Sửa</button>
-          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa môn học" onclick="window.deleteSubject('${sb.id}')"><i class="bi bi-trash3 me-1"></i>Xóa</button>
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa môn học" onclick="window.openEditSubjectModal(${sb.id})"><i class="bi bi-pencil-square me-1"></i>Sửa</button>
+          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa môn học" onclick="window.deleteSubject(${sb.id})"><i class="bi bi-trash3 me-1"></i>Xóa</button>
         </td>
       </tr>
     `).join('');
   }
 
   window.openEditSubjectModal = function (id) {
-    const st = window.UniStore.getState();
-    const sb = st.subjectsData.find(x => x.id === id);
+    const sb = subjectsCache.find(x => x.id === id);
     const modalEl = document.getElementById('subjectFormModal');
     if (!sb || !modalEl) return;
     editingSubjectId = id;
@@ -97,15 +147,18 @@
     document.getElementById('subjCodeInput').value = sb.code;
     document.getElementById('subjNameInput').value = sb.name;
     document.getElementById('subjCreditsInput').value = sb.credits;
-    document.getElementById('subjDeptSelect').innerHTML = window.UniStore.getDepartmentOptionsHTML(sb.dept);
+    const deptSelect = document.getElementById('subjDeptSelect');
+    if (deptSelect) {
+      deptSelect.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      deptSelect.value = sb.departmentId ? String(sb.departmentId) : '';
+    }
     document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
     document.querySelectorAll('#formSubject .field-error-msg').forEach(e => e.classList.add('d-none'));
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
 
   window.deleteSubject = function (id) {
-    const st = window.UniStore.getState();
-    const sb = st.subjectsData.find(x => x.id === id);
+    const sb = subjectsCache.find(x => x.id === id);
     if (!sb) return;
     window.UniStore.getSwalBootstrap().fire({
       title: 'Xóa môn học?',
@@ -115,12 +168,15 @@
       confirmButtonText: 'Xóa ngay',
       cancelButtonText: 'Hủy',
       reverseButtons: true
-    }).then(res => {
+    }).then(async res => {
       if (res.isConfirmed) {
-        st.subjectsData = st.subjectsData.filter(x => x.id !== id);
-        window.UniStore.saveState();
-        renderSubjectsTable();
-        window.UniStore.showToast(`Đã xóa môn học "${sb.name}"!`);
+        try {
+          await apiJson(`/admin/subjects/${id}`, { method: 'DELETE' });
+          await loadAllCoursesData();
+          window.UniStore.showToast(`Đã xóa môn học "${sb.name}"!`);
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
+        }
       }
     });
   };
@@ -131,16 +187,15 @@
     const searchInput = document.getElementById('courseClassSearchInput');
     if (!tbody) return;
 
-    const st = window.UniStore.getState();
-    if (countBadge) countBadge.innerText = st.courseClassesData.length;
+    if (countBadge) countBadge.innerText = courseClassesCache.length;
 
     const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-    const filtered = st.courseClassesData.filter(cc => {
+    const filtered = courseClassesCache.filter(cc => {
       if (!query) return true;
-      return cc.code.toLowerCase().includes(query) ||
-        cc.course.toLowerCase().includes(query) ||
-        cc.teacher.toLowerCase().includes(query) ||
-        cc.dept.toLowerCase().includes(query);
+      return (cc.code || '').toLowerCase().includes(query) ||
+        (cc.subjectName || '').toLowerCase().includes(query) ||
+        (cc.lecturerName || '').toLowerCase().includes(query) ||
+        (cc.departmentName || '').toLowerCase().includes(query);
     });
 
     const totalItems = filtered.length;
@@ -166,25 +221,25 @@
     tbody.innerHTML = pageItems.map(cc => `
       <tr>
         <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-bold">${cc.code}</span></td>
-        <td><div class="fw-bold text-dark">${cc.course}</div></td>
-        <td><span class="text-secondary small">${cc.dept}</span></td>
+        <td><div class="fw-bold text-dark">${cc.subjectName || '—'}</div></td>
+        <td><span class="text-secondary small">${cc.departmentName || '—'}</span></td>
         <td>
           <div class="d-flex align-items-center gap-2">
             <i class="bi bi-person-workspace text-primary"></i>
-            <span class="fw-semibold text-dark">${cc.teacher}</span>
+            <span class="fw-semibold text-dark">${cc.lecturerName || 'Chưa phân công'}</span>
           </div>
         </td>
         <td class="text-center">
-          <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">${(cc.studentMssvs || []).length} SV</span>
+          <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">${cc.studentCount ?? 0} SV</span>
         </td>
         <td class="text-end text-nowrap">
-          <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết lớp học phần" onclick="window.openCourseClassDetail('${cc.id}')">
+          <button type="button" class="btn btn-sm btn-light text-secondary me-1" title="Xem chi tiết lớp học phần" onclick="window.openCourseClassDetail(${cc.id})">
             <i class="bi bi-eye me-1"></i>Chi tiết
           </button>
-          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa lớp học phần" onclick="window.openEditCourseClassModal('${cc.id}')">
+          <button type="button" class="btn btn-sm btn-light text-primary me-1" title="Sửa lớp học phần" onclick="window.openEditCourseClassModal(${cc.id})">
             <i class="bi bi-pencil-square me-1"></i>Sửa
           </button>
-          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa lớp học phần" onclick="window.deleteCourseClass('${cc.id}')">
+          <button type="button" class="btn btn-sm btn-light text-danger" title="Xóa lớp học phần" onclick="window.deleteCourseClass(${cc.id})">
             <i class="bi bi-trash3 me-1"></i>Xóa
           </button>
         </td>
@@ -194,100 +249,93 @@
 
   function updateSelectedBadge() {
     const badge = document.getElementById('ccSelectedCountBadge');
-    if (badge) badge.innerText = `Đã chọn: ${ccTempSelectedMssvs.size} sinh viên`;
-    if (ccTempSelectedMssvs.size > 0) {
+    if (badge) badge.innerText = `Đã chọn: ${ccTempSelectedIds.size} sinh viên`;
+    if (ccTempSelectedIds.size > 0) {
       document.getElementById('errorCcStudents')?.classList.add('d-none');
       document.getElementById('ccStudentChecklist')?.classList.remove('border-danger');
     }
   }
 
   function getFilteredChecklistStudents() {
+    const deptId = document.getElementById('ccDeptSelect')?.value || '';
     const query = (document.getElementById('ccStudentSearchInput')?.value || '').trim().toLowerCase();
     const classVal = document.getElementById('ccStudentClassFilter')?.value || 'all';
-    return window.UniStore.getEligibleCourseClassStudents().filter(st => {
-      const matchClass = classVal === 'all' || st.className === classVal;
-      const matchSearch = !query || st.name.toLowerCase().includes(query) || st.mssv.toLowerCase().includes(query);
-      return matchClass && matchSearch;
+    return activeStudentsCache.filter(st => {
+      const matchDept = !deptId || String(st.departmentId) === String(deptId);
+      const matchClass = classVal === 'all' || st.administrativeClassCode === classVal;
+      const matchSearch = !query ||
+        (st.fullName || '').toLowerCase().includes(query) ||
+        (st.code || '').toLowerCase().includes(query);
+      return matchDept && matchClass && matchSearch;
     });
   }
 
   function renderChecklist() {
-    const container = document.getElementById('ccStudentChecklist');
-    if (!container) return;
-    const filtered = getFilteredChecklistStudents();
-    updateSelectedBadge();
-
-    if (filtered.length === 0) {
-      container.innerHTML = '<div class="text-center py-4 text-muted small">Không tìm thấy sinh viên nào phù hợp.</div>';
+    const listEl = document.getElementById('ccStudentChecklist');
+    if (!listEl) return;
+    const students = getFilteredChecklistStudents();
+    if (students.length === 0) {
+      listEl.innerHTML = '<div class="text-center py-4 text-muted small">Không có sinh viên đang hoạt động nào thuộc Khoa / bộ lọc này.</div>';
+      updateSelectedBadge();
       return;
     }
-
-    container.innerHTML = filtered.map(st => {
-      const isChecked = ccTempSelectedMssvs.has(st.mssv);
+    listEl.innerHTML = students.map(st => {
+      const checked = ccTempSelectedIds.has(st.id) ? 'checked' : '';
+      const clsLabel = st.administrativeClassCode || 'Chưa xếp lớp';
       return `
-        <label class="d-flex align-items-center justify-content-between px-2 py-2 border-bottom rounded-2" style="cursor: pointer;">
+        <label class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom cursor-pointer mb-0">
           <div class="d-flex align-items-center gap-2">
-            <input type="checkbox" class="form-check-input mt-0 cc-student-checkbox" value="${st.mssv}" ${isChecked ? 'checked' : ''}>
+            <input type="checkbox" class="form-check-input mt-0 cc-student-cb" value="${st.id}" ${checked}>
             <div>
-              <div class="fw-semibold text-dark small">${st.name}</div>
-              <div class="text-muted" style="font-size: 11px;">MSSV: ${st.mssv}</div>
+              <div class="fw-semibold text-dark small">${st.fullName}</div>
+              <div class="text-muted" style="font-size: 11px;">MSSV: ${st.code}</div>
             </div>
           </div>
-          <span class="badge bg-light text-secondary border">${st.className}</span>
+          <span class="badge bg-light text-secondary border">${clsLabel}</span>
         </label>
       `;
     }).join('');
 
-    container.querySelectorAll('.cc-student-checkbox').forEach(cb => {
-      cb.addEventListener('change', () => {
-        if (cb.checked) ccTempSelectedMssvs.add(cb.value);
-        else ccTempSelectedMssvs.delete(cb.value);
+    listEl.querySelectorAll('.cc-student-cb').forEach(cb => {
+      cb.addEventListener('change', (e) => {
+        const sid = Number(e.target.value);
+        if (e.target.checked) ccTempSelectedIds.add(sid);
+        else ccTempSelectedIds.delete(sid);
         updateSelectedBadge();
       });
     });
+    updateSelectedBadge();
   }
 
-  let adminClassesApiCache = [];
-
-  async function refreshCourseClassAdminClasses(deptName = '') {
-    const classEl = document.getElementById('ccStudentClassFilter');
-    if (!classEl) return;
-    try {
-      if (adminClassesApiCache.length === 0 && window.UniAuth?.getToken()) {
-        const res = await window.UniAuth.authFetch('/admin/administrative-classes');
-        if (res && res.ok) {
-          adminClassesApiCache = await res.json();
-        }
-      }
-    } catch {
-      // Fallback to local eligible classes
+  function refreshCourseClassDepartmentControls(deptId, selectedLecturerId = '') {
+    const teacherEl = document.getElementById('ccTeacherSelect');
+    if (teacherEl) {
+      const filteredLecturers = deptId
+        ? activeLecturersCache.filter(l => String(l.departmentId) === String(deptId))
+        : activeLecturersCache;
+      teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
+        filteredLecturers.map(l => `<option value="${l.id}">${l.fullName} (${l.code})</option>`).join('');
+      if (selectedLecturerId) teacherEl.value = String(selectedLecturerId);
     }
 
-    if (adminClassesApiCache.length > 0) {
-      const filtered = deptName
-        ? adminClassesApiCache.filter(c => c.departmentName === deptName)
-        : adminClassesApiCache;
+    const classEl = document.getElementById('ccStudentClassFilter');
+    if (classEl) {
+      const filteredClasses = deptId
+        ? adminClassesCache.filter(c => String(c.departmentId) === String(deptId))
+        : adminClassesCache;
       classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
-        filtered.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
-      classEl.value = 'all';
-    } else {
-      const uniqueClasses = [...new Set(window.UniStore.getEligibleCourseClassStudents().map(s => s.className))].sort();
-      classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
-        uniqueClasses.map(c => `<option value="${c}">${c}</option>`).join('');
+        filteredClasses.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
       classEl.value = 'all';
     }
   }
 
   function prepareCourseClassModal(cc = null) {
-    const st = window.UniStore.getState();
     const modalEl = document.getElementById('courseClassModal');
     const titleEl = document.getElementById('courseClassModalTitle');
     const codeEl = document.getElementById('ccCodeInput');
     const courseEl = document.getElementById('ccCourseInput');
     const deptEl = document.getElementById('ccDeptSelect');
-    const teacherEl = document.getElementById('ccTeacherSelect');
     const searchEl = document.getElementById('ccStudentSearchInput');
-    const classEl = document.getElementById('ccStudentClassFilter');
     const submitBtn = document.getElementById('btnSubmitCourseClass');
     if (!modalEl) return;
 
@@ -295,21 +343,12 @@
     document.querySelectorAll('#formCourseClass .field-error-msg').forEach(el => el.classList.add('d-none'));
     document.getElementById('ccStudentChecklist')?.classList.remove('border-danger');
 
-    if (deptEl) deptEl.innerHTML = window.UniStore.getDepartmentOptionsHTML();
+    if (deptEl) {
+      deptEl.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+    }
     if (courseEl) {
       courseEl.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
-        st.subjectsData.map(sb => `<option value="${sb.name}">${sb.code} — ${sb.name}</option>`).join('');
-    }
-    if (teacherEl) {
-      const teachers = window.UniStore.getSystemTeachersList();
-      teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
-        teachers.map(t => `<option value="${t}">${t}</option>`).join('');
-    }
-    if (classEl) {
-      const uniqueClasses = [...new Set(window.UniStore.getEligibleCourseClassStudents().map(s => s.className))].sort();
-      classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
-        uniqueClasses.map(c => `<option value="${c}">${c}</option>`).join('');
-      classEl.value = 'all';
+        subjectsCache.map(sb => `<option value="${sb.id}" data-dept-id="${sb.departmentId}">${sb.code} — ${sb.name}</option>`).join('');
     }
     if (searchEl) searchEl.value = '';
 
@@ -317,110 +356,104 @@
       editingCourseClassId = cc.id;
       if (titleEl) titleEl.innerText = `Chỉnh sửa Lớp học phần (${cc.code})`;
       if (codeEl) codeEl.value = cc.code;
-      if (deptEl) deptEl.value = cc.dept;
-      if (courseEl) {
-        if (cc.course && !Array.from(courseEl.options).some(o => o.value === cc.course)) {
-          courseEl.add(new Option(cc.course, cc.course));
-        }
-        courseEl.value = cc.course;
-      }
-      if (teacherEl) teacherEl.value = cc.teacher;
+      if (deptEl) deptEl.value = cc.departmentId ? String(cc.departmentId) : '';
+      if (courseEl) courseEl.value = cc.subjectId ? String(cc.subjectId) : '';
+      refreshCourseClassDepartmentControls(cc.departmentId, cc.lecturerId);
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Thay Đổi';
-      ccTempSelectedMssvs = new Set(cc.studentMssvs || []);
+      ccTempSelectedIds = new Set(cc.studentIds || []);
     } else {
       editingCourseClassId = null;
       if (titleEl) titleEl.innerText = 'Tạo Lớp học phần mới';
       if (codeEl) codeEl.value = '';
       if (courseEl) courseEl.value = '';
-      if (teacherEl) teacherEl.value = '';
+      const defaultDeptId = departmentsCache[0]?.id || '';
+      if (deptEl) deptEl.value = defaultDeptId ? String(defaultDeptId) : '';
+      refreshCourseClassDepartmentControls(defaultDeptId, '');
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần';
-      ccTempSelectedMssvs = new Set();
+      ccTempSelectedIds = new Set();
     }
 
-    refreshCourseClassAdminClasses(deptEl ? deptEl.value : '');
     renderChecklist();
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
 
   window.openEditCourseClassModal = function (id) {
-    const st = window.UniStore.getState();
-    const cc = st.courseClassesData.find(x => x.id === id);
+    const cc = courseClassesCache.find(x => x.id === id);
     if (cc) prepareCourseClassModal(cc);
   };
 
   window.deleteCourseClass = function (id) {
-    const st = window.UniStore.getState();
-    const cc = st.courseClassesData.find(x => x.id === id);
+    const cc = courseClassesCache.find(x => x.id === id);
     if (!cc) return;
     window.UniStore.getSwalBootstrap().fire({
-      title: 'Xóa lớp học phần?',
-      text: `Xác nhận xóa lớp "${cc.code} — ${cc.course}" khỏi hệ thống?`,
+      title: 'Xóa Lớp học phần?',
+      text: `Xác nhận xóa lớp "${cc.code} — ${cc.subjectName}"?`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Xóa ngay',
       cancelButtonText: 'Hủy',
       reverseButtons: true
-    }).then(res => {
+    }).then(async res => {
       if (res.isConfirmed) {
-        st.courseClassesData = st.courseClassesData.filter(x => x.id !== id);
-        window.UniStore.saveState();
-        renderCourseClassesTable();
-        window.UniStore.showToast(`Đã xóa lớp học phần "${cc.code}"!`);
+        try {
+          await apiJson(`/admin/course-classes/${id}`, { method: 'DELETE' });
+          await loadAllCoursesData();
+          window.UniStore.showToast(`Đã xóa lớp học phần "${cc.code}"!`);
+        } catch (err) {
+          window.UniStore.showToast(err.message, 'danger');
+        }
       }
     });
   };
 
+  let detailStudentsCache = [];
+
   function renderDetailStudents() {
     const tbody = document.getElementById('ccDetailStudentsBody');
-    const searchEl = document.getElementById('ccDetailStudentSearch');
-    if (!tbody || !currentDetailCourseClassId) return;
+    const q = (document.getElementById('ccDetailStudentSearch')?.value || '').trim().toLowerCase();
+    if (!tbody) return;
 
-    const st = window.UniStore.getState();
-    const cc = st.courseClassesData.find(x => x.id === currentDetailCourseClassId);
-    if (!cc) return;
-
-    const allowed = new Set(cc.studentMssvs || []);
-    const query = (searchEl?.value || '').trim().toLowerCase();
-    const students = window.UniStore.getAttendanceStudentsPool()
-      .filter(s => allowed.has(s.mssv))
-      .filter(s => !query || s.name.toLowerCase().includes(query) || s.mssv.toLowerCase().includes(query));
+    const students = detailStudentsCache.filter(st =>
+      !q || (st.fullName || '').toLowerCase().includes(q) || (st.code || '').toLowerCase().includes(q)
+    );
 
     if (students.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted small">Không tìm thấy sinh viên nào phù hợp.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted small">Không có sinh viên nào phù hợp.</td></tr>';
       return;
     }
 
     tbody.innerHTML = students.map((s, idx) => `
       <tr>
         <td class="text-center text-muted fw-semibold">${idx + 1}</td>
-        <td><strong class="text-dark">${s.mssv}</strong></td>
-        <td class="fw-semibold text-dark">${s.name}</td>
-        <td><span class="badge bg-light text-secondary border">${s.className}</span></td>
+        <td><strong class="text-dark">${s.code}</strong></td>
+        <td class="fw-semibold text-dark">${s.fullName}</td>
+        <td><span class="badge bg-light text-secondary border">${s.administrativeClassCode || 'Chưa xếp lớp'}</span></td>
       </tr>
     `).join('');
   }
 
-  window.openCourseClassDetail = function (id) {
-    const st = window.UniStore.getState();
-    const cc = st.courseClassesData.find(x => x.id === id);
+  window.openCourseClassDetail = async function (id) {
     const modalEl = document.getElementById('courseClassDetailModal');
-    if (!cc || !modalEl) return;
-    currentDetailCourseClassId = id;
-    document.getElementById('ccDetailCodeBadge').innerText = cc.code;
-    document.getElementById('ccDetailCourseTitle').innerText = cc.course;
-    document.getElementById('ccDetailDeptText').innerText = cc.dept;
-    document.getElementById('ccDetailTeacher').innerText = cc.teacher;
-    document.getElementById('ccDetailDept').innerText = cc.dept;
-    document.getElementById('ccDetailSizeBadge').innerText = `${(cc.studentMssvs || []).length} SV`;
-    document.getElementById('ccDetailStudentSearch').value = '';
-    renderDetailStudents();
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    if (!modalEl) return;
+    try {
+      const cc = await apiJson(`/admin/course-classes/${id}`);
+      currentDetailCourseClassId = id;
+      detailStudentsCache = cc.students || [];
+      document.getElementById('ccDetailCodeBadge').innerText = cc.code;
+      document.getElementById('ccDetailCourseTitle').innerText = cc.subjectName || '—';
+      document.getElementById('ccDetailDeptText').innerText = cc.departmentName || '—';
+      document.getElementById('ccDetailTeacher').innerText = cc.lecturerName || 'Chưa phân công';
+      document.getElementById('ccDetailDept').innerText = cc.departmentName || '—';
+      document.getElementById('ccDetailSizeBadge').innerText = `${detailStudentsCache.length} SV`;
+      document.getElementById('ccDetailStudentSearch').value = '';
+      renderDetailStudents();
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } catch (err) {
+      window.UniStore.showToast(err.message, 'danger');
+    }
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    const subjDeptF = document.getElementById('subjectDeptFilter');
-    if (subjDeptF) subjDeptF.innerHTML = window.UniStore.getDepartmentOptionsHTML('all', true, 'Tất cả Khoa phụ trách');
-
     document.querySelectorAll('#coursesClassesTabNav [data-cc-main-tab]').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.ccMainTab));
     });
@@ -443,13 +476,16 @@
       document.getElementById('subjectFormModalTitle').innerText = 'Thêm Môn học mới';
       document.getElementById('formSubject').reset();
       document.getElementById('subjCreditsInput').value = 3;
-      document.getElementById('subjDeptSelect').innerHTML = window.UniStore.getDepartmentOptionsHTML();
+      const deptSelect = document.getElementById('subjDeptSelect');
+      if (deptSelect) {
+        deptSelect.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      }
       document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
       document.querySelectorAll('#formSubject .field-error-msg').forEach(e => e.classList.add('d-none'));
       bootstrap.Modal.getOrCreateInstance(document.getElementById('subjectFormModal')).show();
     });
 
-    document.getElementById('formSubject')?.addEventListener('submit', (e) => {
+    document.getElementById('formSubject')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const codeEl = document.getElementById('subjCodeInput');
       const nameEl = document.getElementById('subjNameInput');
@@ -461,111 +497,109 @@
       });
       if (hasErr) return;
 
-      const st = window.UniStore.getState();
       const payload = {
-        id: editingSubjectId || ('SUBJ_' + Date.now()),
         code: codeEl.value.trim().toUpperCase(),
         name: nameEl.value.trim(),
         credits: parseInt(document.getElementById('subjCreditsInput').value, 10) || 3,
-        dept: document.getElementById('subjDeptSelect').value
+        departmentId: Number(document.getElementById('subjDeptSelect').value)
       };
-      if (editingSubjectId) {
-        const idx = st.subjectsData.findIndex(x => x.id === editingSubjectId);
-        if (idx !== -1) st.subjectsData[idx] = payload;
-      } else {
-        st.subjectsData.unshift(payload);
+
+      try {
+        if (editingSubjectId) {
+          await apiJson(`/admin/subjects/${editingSubjectId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+          await apiJson('/admin/subjects', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        await loadAllCoursesData();
+        bootstrap.Modal.getInstance(document.getElementById('subjectFormModal'))?.hide();
+        window.UniStore.showToast(editingSubjectId ? 'Đã cập nhật môn học!' : 'Đã thêm môn học mới!');
+      } catch (err) {
+        window.UniStore.showToast(err.message, 'danger');
       }
-      window.UniStore.saveState();
-      renderSubjectsTable();
-      bootstrap.Modal.getInstance(document.getElementById('subjectFormModal'))?.hide();
-      window.UniStore.showToast(editingSubjectId ? 'Đã cập nhật môn học!' : 'Đã thêm môn học mới!');
     });
 
-    document.getElementById('courseClassSearchInput')?.addEventListener('input', renderCourseClassesTable);
+    document.getElementById('courseClassSearchInput')?.addEventListener('input', () => { currentCcPage = 1; renderCourseClassesTable(); });
     document.getElementById('btnOpenCreateCourseClassModal')?.addEventListener('click', () => prepareCourseClassModal(null));
     document.getElementById('ccStudentSearchInput')?.addEventListener('input', renderChecklist);
+
+    document.getElementById('ccCourseInput')?.addEventListener('change', (e) => {
+      const opt = e.target.selectedOptions[0];
+      const deptId = opt?.dataset?.deptId;
+      if (deptId) {
+        const deptEl = document.getElementById('ccDeptSelect');
+        if (deptEl) deptEl.value = deptId;
+        refreshCourseClassDepartmentControls(deptId, '');
+        renderChecklist();
+      }
+    });
+
     document.getElementById('ccDeptSelect')?.addEventListener('change', (e) => {
-      refreshCourseClassAdminClasses(e.target.value);
+      refreshCourseClassDepartmentControls(e.target.value, '');
       renderChecklist();
     });
+
     document.getElementById('ccStudentClassFilter')?.addEventListener('change', renderChecklist);
     document.getElementById('btnCcSelectAllFiltered')?.addEventListener('click', () => {
-      getFilteredChecklistStudents().forEach(s => ccTempSelectedMssvs.add(s.mssv));
+      getFilteredChecklistStudents().forEach(s => ccTempSelectedIds.add(s.id));
       renderChecklist();
     });
     document.getElementById('btnCcClearAllFiltered')?.addEventListener('click', () => {
-      getFilteredChecklistStudents().forEach(s => ccTempSelectedMssvs.delete(s.mssv));
+      getFilteredChecklistStudents().forEach(s => ccTempSelectedIds.delete(s.id));
       renderChecklist();
     });
 
-    document.getElementById('formCourseClass')?.addEventListener('submit', (e) => {
+    document.getElementById('formCourseClass')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const codeEl = document.getElementById('ccCodeInput');
       const courseEl = document.getElementById('ccCourseInput');
       const deptEl = document.getElementById('ccDeptSelect');
       const teacherEl = document.getElementById('ccTeacherSelect');
-
       let hasErr = false;
+
       [[codeEl, 'errorCcCode'], [courseEl, 'errorCcCourse'], [teacherEl, 'errorCcTeacher']].forEach(([el, eid]) => {
         const err = document.getElementById(eid);
-        if (!el || !el.value.trim()) { el?.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
-        else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
+        if (!el || !el.value.trim()) {
+          el?.classList.add('is-invalid');
+          err?.classList.remove('d-none');
+          hasErr = true;
+        } else {
+          el.classList.remove('is-invalid');
+          err?.classList.add('d-none');
+        }
       });
 
-      const errStudentsEl = document.getElementById('errorCcStudents');
-      const checklistBoxEl = document.getElementById('ccStudentChecklist');
-      if (ccTempSelectedMssvs.size === 0) {
-        errStudentsEl?.classList.remove('d-none');
-        checklistBoxEl?.classList.add('border-danger');
+      if (ccTempSelectedIds.size === 0) {
+        document.getElementById('ccStudentChecklist')?.classList.add('border-danger');
+        document.getElementById('errorCcStudents')?.classList.remove('d-none');
         hasErr = true;
       } else {
-        errStudentsEl?.classList.add('d-none');
-        checklistBoxEl?.classList.remove('border-danger');
+        document.getElementById('ccStudentChecklist')?.classList.remove('border-danger');
+        document.getElementById('errorCcStudents')?.classList.add('d-none');
       }
+
       if (hasErr) return;
 
-      const st = window.UniStore.getState();
-      const codeVal = codeEl.value.trim();
-      const dup = st.courseClassesData.find(x => x.code.toLowerCase() === codeVal.toLowerCase() && x.id !== editingCourseClassId);
-      if (dup) {
-        codeEl.classList.add('is-invalid');
-        const errCode = document.getElementById('errorCcCode');
-        if (errCode) {
-          errCode.innerHTML = `<i class="bi bi-exclamation-circle-fill"></i> Mã lớp "${codeVal}" đã tồn tại`;
-          errCode.classList.remove('d-none');
-        }
-        return;
-      }
-
       const payload = {
-        id: editingCourseClassId || ('CC_' + Date.now()),
-        code: codeVal,
-        course: courseEl.value.trim(),
-        dept: deptEl ? deptEl.value : 'Khoa Công Nghệ Thông Tin',
-        teacher: teacherEl.value,
-        studentMssvs: Array.from(ccTempSelectedMssvs)
+        code: codeEl.value.trim().toUpperCase(),
+        subjectId: Number(courseEl.value),
+        departmentId: Number(deptEl.value),
+        lecturerId: Number(teacherEl.value),
+        semester: 'HK1-2026',
+        studentIds: Array.from(ccTempSelectedIds)
       };
 
-      if (editingCourseClassId) {
-        const idx = st.courseClassesData.findIndex(x => x.id === editingCourseClassId);
-        const oldCode = idx !== -1 ? st.courseClassesData[idx].code : '';
-        if (idx !== -1) st.courseClassesData[idx] = payload;
-        st.schedulesData.forEach(s => {
-          if (s.classSection === oldCode || s.classSection === payload.code) {
-            s.classSection = payload.code;
-            s.course = payload.course;
-            s.teacher = payload.teacher;
-            s.dept = payload.dept;
-          }
-        });
-      } else {
-        st.courseClassesData.unshift(payload);
+      try {
+        if (editingCourseClassId) {
+          await apiJson(`/admin/course-classes/${editingCourseClassId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+          await apiJson('/admin/course-classes', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        await loadAllCoursesData();
+        bootstrap.Modal.getInstance(document.getElementById('courseClassModal'))?.hide();
+        window.UniStore.showToast(editingCourseClassId ? 'Đã cập nhật lớp học phần!' : 'Đã tạo lớp học phần mới!');
+      } catch (err) {
+        window.UniStore.showToast(err.message, 'danger');
       }
-
-      window.UniStore.saveState();
-      renderCourseClassesTable();
-      bootstrap.Modal.getInstance(document.getElementById('courseClassModal'))?.hide();
-      window.UniStore.showToast(editingCourseClassId ? 'Đã cập nhật lớp học phần!' : 'Đã tạo lớp học phần mới!');
     });
 
     document.getElementById('ccDetailStudentSearch')?.addEventListener('input', renderDetailStudents);
@@ -576,9 +610,8 @@
       setTimeout(() => window.openEditCourseClassModal(targetId), 150);
     });
 
-    renderSubjectsTable();
-    renderCourseClassesTable();
     const params = new URLSearchParams(window.location.search);
     switchTab(params.get('tab') === 'classes' ? 'classes' : 'subjects');
+    loadAllCoursesData();
   });
 })(window);

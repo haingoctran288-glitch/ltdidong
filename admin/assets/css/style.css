@@ -1496,3 +1496,24 @@ body {
 .modal-footer {
   flex-shrink: 0;
 }
+
+
+/* ================= PAST SCHEDULE LOCKED STATE ================= */
+.schedule-item-card.is-past-schedule {
+  opacity: 0.62;
+  background-color: #f8fafc !important;
+  border-left-color: #94a3b8 !important;
+  filter: grayscale(45%);
+}
+
+.schedule-item-card.is-past-schedule .schedule-course-title,
+.schedule-item-card.is-past-schedule .schedule-info-val {
+  color: #64748b !important;
+}
+
+.schedule-item-card.is-past-schedule button:disabled,
+.schedule-item-card.is-past-schedule .btn.disabled {
+  cursor: not-allowed !important;
+  pointer-events: none;
+  opacity: 0.55;
+}
