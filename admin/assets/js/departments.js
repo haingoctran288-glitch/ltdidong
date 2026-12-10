@@ -5,6 +5,13 @@
   let departmentsCache = [];
   let activeLecturersCache = [];
   let editingDepartmentId = null;
+  let currentDeptPage = 1;
+  let currentDeptPageSize = 5;
+
+  window.goToDeptPage = function (p) {
+    currentDeptPage = p;
+    renderDepartmentsTable();
+  };
 
   async function apiJson(url, options = {}) {
     const res = await window.UniAuth.authFetch(url, options);
@@ -48,12 +55,27 @@
     const countBadge = document.getElementById('deptCountBadge');
     if (countBadge) countBadge.innerText = `${filtered.length} khoa`;
 
-    if (filtered.length === 0) {
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentDeptPageSize));
+    if (currentDeptPage > totalPages) currentDeptPage = totalPages;
+    if (currentDeptPage < 1) currentDeptPage = 1;
+    const startIdx = (currentDeptPage - 1) * currentDeptPageSize;
+    const endIdx = Math.min(startIdx + currentDeptPageSize, totalItems);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    const infoEl = document.getElementById('deptPaginationInfo');
+    if (infoEl) {
+      infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 khoa' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} khoa`;
+    }
+    const pgEl = document.getElementById('deptPaginationControls');
+    if (pgEl) pgEl.innerHTML = window.UniLayout.renderPaginationHTML(currentDeptPage, totalPages, 'goToDeptPage');
+
+    if (totalItems === 0) {
       tbody.innerHTML = '<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-building fs-3 d-block mb-2"></i>Không tìm thấy khoa/viện nào.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = filtered.map(d => {
+    tbody.innerHTML = pageItems.map(d => {
       const statusBadge = d.status === 'active'
         ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Đang hoạt động</span>'
         : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Tạm ngưng</span>';
@@ -155,7 +177,15 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('deptSearchInput')?.addEventListener('input', renderDepartmentsTable);
+    document.getElementById('deptSearchInput')?.addEventListener('input', () => {
+      currentDeptPage = 1;
+      renderDepartmentsTable();
+    });
+    document.getElementById('deptPageSizeSelect')?.addEventListener('change', (e) => {
+      currentDeptPageSize = parseInt(e.target.value, 10) || 5;
+      currentDeptPage = 1;
+      renderDepartmentsTable();
+    });
 
     document.getElementById('btnOpenAddDeptModal')?.addEventListener('click', () => {
       editingDepartmentId = null;

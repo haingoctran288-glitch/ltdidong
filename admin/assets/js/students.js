@@ -4,6 +4,7 @@
 
   let studentsCache = [];
   let departmentsCache = [];
+  let classesCache = [];
   let currentStudentTab = 'main';
   let currentStudentPage = 1;
   let currentStudentPageSize = 5;
@@ -32,12 +33,14 @@
   async function loadStudentsData() {
     const tbody = document.getElementById('studentTableBody');
     try {
-      const [students, depts] = await Promise.all([
+      const [students, depts, classes] = await Promise.all([
         apiJson('/admin/students'),
-        apiJson('/admin/departments')
+        apiJson('/admin/departments'),
+        apiJson('/admin/administrative-classes')
       ]);
       studentsCache = Array.isArray(students) ? students : [];
       departmentsCache = Array.isArray(depts) ? depts : [];
+      classesCache = Array.isArray(classes) ? classes : [];
       populateDepartmentSelects();
       renderStudentsTable();
       window.UniLayout?.updateSidebarBadges();
@@ -50,19 +53,7 @@
   }
 
   function renderPagination(currentPage, totalPages) {
-    if (totalPages <= 1) {
-      return `
-        <li class="page-item disabled"><span class="page-link">Trang trước</span></li>
-        <li class="page-item active"><span class="page-link">1</span></li>
-        <li class="page-item disabled"><span class="page-link">Trang sau</span></li>
-      `;
-    }
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.goToStudentPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Trang trước</button></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><button type="button" class="page-link" onclick="window.goToStudentPage(${p})">${p}</button></li>`;
-    }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.goToStudentPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Trang sau</button></li>`;
-    return html;
+    return window.UniLayout.renderPaginationHTML(currentPage, totalPages, 'goToStudentPage');
   }
 
   window.goToStudentPage = function (p) {
@@ -99,7 +90,8 @@
         (s.fullName || '').toLowerCase().includes(query) ||
         (s.code || '').toLowerCase().includes(query) ||
         (s.email || '').toLowerCase().includes(query) ||
-        (s.studentClass && s.studentClass.toLowerCase().includes(query));
+        (s.administrativeClassCode && s.administrativeClassCode.toLowerCase().includes(query)) ||
+        (s.administrativeClassName && s.administrativeClassName.toLowerCase().includes(query));
       return matchTab && matchDept && matchStatus && matchQuery;
     });
 
@@ -160,7 +152,7 @@
               </div>
             </div>
           </td>
-          <td class="text-nowrap"><span class="badge bg-light text-dark border">${s.studentClass || '—'}</span></td>
+          <td class="text-nowrap">${s.administrativeClassCode ? `<span class="badge bg-light text-dark border">${s.administrativeClassCode}</span>` : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Chưa xếp lớp</span>'}</td>
           <td class="small text-secondary text-nowrap">${s.departmentName || '—'}</td>
           <td class="text-nowrap">${window.UniStore.getUserStatusBadge(s.status)}</td>
           <td class="text-end text-nowrap">${actions}</td>
@@ -179,7 +171,7 @@
     document.getElementById('detailUserPhone').innerText = s.phone || '—';
     document.getElementById('detailUserEmail').innerText = s.email;
     document.getElementById('detailUserRoleText').innerText = 'Sinh viên';
-    document.getElementById('detailUserClass').innerText = s.studentClass || 'Chưa cập nhật';
+    document.getElementById('detailUserClass').innerText = s.administrativeClassCode ? `${s.administrativeClassCode} (${s.administrativeClassName || ''})` : 'Chưa xếp lớp';
     document.getElementById('detailUserDept').innerText = s.departmentName || '—';
     document.getElementById('detailUserStatusText').innerHTML = s.status === 'locked'
       ? '<span class="text-danger"><i class="bi bi-lock-fill me-1"></i>Đang bị khóa</span>'
@@ -211,6 +203,17 @@
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   };
 
+  function populateStudentClassSelect(deptId, selectedClassId = '') {
+    const classSelect = document.getElementById('stuClassSelect');
+    if (!classSelect) return;
+    const filtered = deptId
+      ? classesCache.filter(c => String(c.departmentId) === String(deptId))
+      : classesCache;
+    classSelect.innerHTML = '<option value="">-- Chưa xếp lớp --</option>' +
+      filtered.map(c => `<option value="${c.id}">${c.code} — ${c.name}</option>`).join('');
+    classSelect.value = selectedClassId ? String(selectedClassId) : '';
+  }
+
   window.openEditStudentModal = function (id) {
     const s = studentsCache.find(x => x.id === id);
     const modalEl = document.getElementById('studentFormModal');
@@ -221,13 +224,13 @@
     document.getElementById('stuNameInput').value = s.fullName;
     document.getElementById('stuEmailInput').value = s.email;
     document.getElementById('stuPhoneInput').value = s.phone || '';
-    document.getElementById('stuClassInput').value = s.studentClass || '';
     const deptSelect = document.getElementById('stuDeptSelect');
     if (deptSelect) {
       deptSelect.innerHTML = '<option value="">-- Chưa thuộc khoa --</option>' +
         departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
       deptSelect.value = s.departmentId ? String(s.departmentId) : '';
     }
+    populateStudentClassSelect(s.departmentId, s.administrativeClassId);
     document.getElementById('stuStatusSelect').value = s.status === 'locked' ? 'locked' : 'active';
     document.querySelectorAll('#formStudent .is-invalid').forEach(e => e.classList.remove('is-invalid'));
     document.querySelectorAll('#formStudent .field-error-msg').forEach(e => e.classList.add('d-none'));
@@ -337,6 +340,10 @@
       renderStudentsTable();
     });
 
+    document.getElementById('stuDeptSelect')?.addEventListener('change', (e) => {
+      populateStudentClassSelect(e.target.value, '');
+    });
+
     document.getElementById('formStudent')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!editingStudentId) return;
@@ -353,6 +360,7 @@
       if (hasErr) return;
 
       const deptVal = document.getElementById('stuDeptSelect').value;
+      const classVal = document.getElementById('stuClassSelect')?.value || '';
       try {
         await apiJson(`/admin/students/${editingStudentId}`, {
           method: 'PUT',
@@ -361,7 +369,7 @@
             fullName: nameEl.value.trim(),
             email: emailEl.value.trim(),
             phone: document.getElementById('stuPhoneInput').value.trim(),
-            studentClass: document.getElementById('stuClassInput').value.trim(),
+            administrativeClassId: classVal ? Number(classVal) : null,
             departmentId: deptVal ? Number(deptVal) : null,
             status: document.getElementById('stuStatusSelect').value
           })

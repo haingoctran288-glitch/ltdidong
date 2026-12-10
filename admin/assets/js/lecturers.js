@@ -50,19 +50,7 @@
   }
 
   function renderPagination(currentPage, totalPages) {
-    if (totalPages <= 1) {
-      return `
-        <li class="page-item disabled"><span class="page-link">Trang trước</span></li>
-        <li class="page-item active"><span class="page-link">1</span></li>
-        <li class="page-item disabled"><span class="page-link">Trang sau</span></li>
-      `;
-    }
-    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.goToTeacherPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Trang trước</button></li>`;
-    for (let p = 1; p <= totalPages; p++) {
-      html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><button type="button" class="page-link" onclick="window.goToTeacherPage(${p})">${p}</button></li>`;
-    }
-    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.goToTeacherPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Trang sau</button></li>`;
-    return html;
+    return window.UniLayout.renderPaginationHTML(currentPage, totalPages, 'goToTeacherPage');
   }
 
   window.goToTeacherPage = function (p) {

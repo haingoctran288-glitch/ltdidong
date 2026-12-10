@@ -2,7 +2,7 @@
 (function (window) {
   'use strict';
 
-  const MODULE_ROUTES = ['students', 'lecturers', 'departments', 'courses', 'schedules', 'attendance', 'lost-found', 'market', 'login'];
+  const MODULE_ROUTES = ['students', 'lecturers', 'departments', 'classes', 'courses', 'schedules', 'attendance', 'lost-found', 'market', 'login'];
   const AUTH_TOKEN_KEY = 'unistudent_access_token';
   const AUTH_USER_KEY = 'unistudent_auth_user';
   const API_BASE_URL = 'http://localhost:8080/api';
@@ -127,6 +127,7 @@
     students: 'Quản lý Sinh viên',
     lecturers: 'Quản lý Giảng viên',
     departments: 'Quản lý Khoa / Viện đào tạo',
+    classes: 'Quản lý Lớp hành chính',
     courses: 'Quản lý Môn học & Lớp học phần',
     schedules: 'Quản lý Lịch học & Lịch thi',
     attendance: 'Quản lý Điểm danh & Tạo mã QR',
@@ -173,6 +174,10 @@
             <a class="nav-link-custom ${activeKey === 'departments' ? 'active' : ''}" href="${buildRouteUrl('departments')}">
               <i class="bi bi-building"></i>
               <span>Quản lý Khoa / Viện</span>
+            </a>
+            <a class="nav-link-custom ${activeKey === 'classes' ? 'active' : ''}" href="${buildRouteUrl('classes')}">
+              <i class="bi bi-diagram-3-fill"></i>
+              <span>Quản lý Lớp hành chính</span>
             </a>
             <a class="nav-link-custom ${activeKey === 'courses' ? 'active' : ''}" href="${buildRouteUrl('courses')}">
               <i class="bi bi-journal-bookmark-fill"></i>
@@ -394,13 +399,89 @@
     window.location.href = buildRouteUrl(ntf.route, ntf.query || '');
   }
 
+  function renderPaginationHTML(currentPage, totalPages, goToFnName) {
+    if (totalPages <= 1) {
+      return `
+        <li class="page-item disabled"><span class="page-link">Trang trước</span></li>
+        <li class="page-item active"><span class="page-link">1</span></li>
+        <li class="page-item disabled"><span class="page-link">Trang sau</span></li>
+      `;
+    }
+    let html = `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.${goToFnName}(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>Trang trước</button></li>`;
+    const pages = [];
+    for (let p = 1; p <= totalPages; p++) {
+      if (p === 1 || p === totalPages || (p >= currentPage - 1 && p <= currentPage + 1)) {
+        pages.push(p);
+      } else if (pages[pages.length - 1] !== '...') {
+        pages.push('...');
+      }
+    }
+    pages.forEach(p => {
+      if (p === '...') {
+        html += `<li class="page-item"><button type="button" class="page-link" title="Bấm để nhập số trang muốn đến" onclick="window.UniLayout.promptJumpPage(${totalPages}, '${goToFnName}', ${currentPage})">...</button></li>`;
+      } else {
+        html += `<li class="page-item ${p === currentPage ? 'active' : ''}"><button type="button" class="page-link" onclick="window.${goToFnName}(${p})">${p}</button></li>`;
+      }
+    });
+    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}"><button type="button" class="page-link" onclick="window.${goToFnName}(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>Trang sau</button></li>`;
+    return html;
+  }
+
+  function promptJumpPage(totalPages, goToFnName, currentPage = 1) {
+    const fn = window[goToFnName];
+    if (typeof fn !== 'function') return;
+
+    const swal = window.UniStore?.getSwalBootstrap ? window.UniStore.getSwalBootstrap() : null;
+    if (swal) {
+      swal.fire({
+        title: 'Chuyển đến trang',
+        text: `Nhập số trang tồn tại (từ 1 đến ${totalPages})`,
+        input: 'number',
+        inputValue: currentPage,
+        inputAttributes: {
+          min: 1,
+          max: totalPages,
+          step: 1,
+          autocomplete: 'off'
+        },
+        showCancelButton: true,
+        confirmButtonText: 'Đi đến trang',
+        cancelButtonText: 'Hủy',
+        reverseButtons: true,
+        inputValidator: (value) => {
+          const raw = (value || '').toString().trim();
+          const num = Number(raw);
+          if (!raw || !Number.isInteger(num) || num < 1 || num > totalPages) {
+            return `Số trang không hợp lệ! Chỉ được nhập từ 1 đến ${totalPages}.`;
+          }
+          return null;
+        }
+      }).then(res => {
+        if (res.isConfirmed) {
+          fn(Number(res.value));
+        }
+      });
+    } else {
+      const raw = window.prompt(`Nhập số trang muốn đến (1 - ${totalPages}):`, String(currentPage));
+      if (raw === null) return;
+      const num = Number(raw.trim());
+      if (!Number.isInteger(num) || num < 1 || num > totalPages) {
+        window.alert(`Số trang không hợp lệ! Chỉ được nhập từ 1 đến ${totalPages}.`);
+        return;
+      }
+      fn(num);
+    }
+  }
+
   window.UniLayout = {
     getAdminBaseUrl,
     getActivePageKey,
     buildRouteUrl,
     updateSidebarBadges,
     renderNotifications,
-    handleNotificationClick
+    handleNotificationClick,
+    renderPaginationHTML,
+    promptJumpPage
   };
 
   window.UniAuth = {

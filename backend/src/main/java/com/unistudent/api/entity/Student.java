@@ -18,8 +18,9 @@ public class Student {
     @JoinColumn(name = "department_id")
     private Department department;
 
-    @Column(name = "student_class", length = 50)
-    private String studentClass;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "administrative_class_id")
+    private AdministrativeClass administrativeClass;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -30,6 +31,6 @@ public class Student {
     public Department getDepartment() { return department; }
     public void setDepartment(Department department) { this.department = department; }
 
-    public String getStudentClass() { return studentClass; }
-    public void setStudentClass(String studentClass) { this.studentClass = studentClass; }
+    public AdministrativeClass getAdministrativeClass() { return administrativeClass; }
+    public void setAdministrativeClass(AdministrativeClass administrativeClass) { this.administrativeClass = administrativeClass; }
 }

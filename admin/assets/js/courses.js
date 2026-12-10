@@ -7,6 +7,20 @@
   let editingCourseClassId = null;
   let currentDetailCourseClassId = null;
   let ccTempSelectedMssvs = new Set();
+  let currentSubjectPage = 1;
+  let currentSubjectPageSize = 5;
+  let currentCcPage = 1;
+  let currentCcPageSize = 5;
+
+  window.goToSubjectPage = function (p) {
+    currentSubjectPage = p;
+    renderSubjectsTable();
+  };
+
+  window.goToCourseClassPage = function (p) {
+    currentCcPage = p;
+    renderCourseClassesTable();
+  };
 
   function switchTab(tab) {
     currentTab = tab;
@@ -39,12 +53,27 @@
       return matchDept && matchQuery;
     });
 
-    if (filtered.length === 0) {
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentSubjectPageSize));
+    if (currentSubjectPage > totalPages) currentSubjectPage = totalPages;
+    if (currentSubjectPage < 1) currentSubjectPage = 1;
+    const startIdx = (currentSubjectPage - 1) * currentSubjectPageSize;
+    const endIdx = Math.min(startIdx + currentSubjectPageSize, totalItems);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    const infoEl = document.getElementById('subjectPaginationInfo');
+    if (infoEl) {
+      infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 môn học' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} môn học`;
+    }
+    const pgEl = document.getElementById('subjectPaginationControls');
+    if (pgEl) pgEl.innerHTML = window.UniLayout.renderPaginationHTML(currentSubjectPage, totalPages, 'goToSubjectPage');
+
+    if (totalItems === 0) {
       tbody.innerHTML = '<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-book fs-3 d-block mb-2"></i>Không có môn học nào phù hợp.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = filtered.map(sb => `
+    tbody.innerHTML = pageItems.map(sb => `
       <tr>
         <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1">${sb.code}</span></td>
         <td><div class="fw-bold text-dark">${sb.name}</div></td>
@@ -114,12 +143,27 @@
         cc.dept.toLowerCase().includes(query);
     });
 
-    if (filtered.length === 0) {
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentCcPageSize));
+    if (currentCcPage > totalPages) currentCcPage = totalPages;
+    if (currentCcPage < 1) currentCcPage = 1;
+    const startIdx = (currentCcPage - 1) * currentCcPageSize;
+    const endIdx = Math.min(startIdx + currentCcPageSize, totalItems);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    const infoEl = document.getElementById('ccPaginationInfo');
+    if (infoEl) {
+      infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 lớp học phần' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} lớp học phần`;
+    }
+    const pgEl = document.getElementById('ccPaginationControls');
+    if (pgEl) pgEl.innerHTML = window.UniLayout.renderPaginationHTML(currentCcPage, totalPages, 'goToCourseClassPage');
+
+    if (totalItems === 0) {
       tbody.innerHTML = '<tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-collection fs-3 d-block mb-2"></i>Chưa có lớp học phần nào phù hợp.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = filtered.map(cc => `
+    tbody.innerHTML = pageItems.map(cc => `
       <tr>
         <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-bold">${cc.code}</span></td>
         <td><div class="fw-bold text-dark">${cc.course}</div></td>
@@ -203,6 +247,37 @@
     });
   }
 
+  let adminClassesApiCache = [];
+
+  async function refreshCourseClassAdminClasses(deptName = '') {
+    const classEl = document.getElementById('ccStudentClassFilter');
+    if (!classEl) return;
+    try {
+      if (adminClassesApiCache.length === 0 && window.UniAuth?.getToken()) {
+        const res = await window.UniAuth.authFetch('/admin/administrative-classes');
+        if (res && res.ok) {
+          adminClassesApiCache = await res.json();
+        }
+      }
+    } catch {
+      // Fallback to local eligible classes
+    }
+
+    if (adminClassesApiCache.length > 0) {
+      const filtered = deptName
+        ? adminClassesApiCache.filter(c => c.departmentName === deptName)
+        : adminClassesApiCache;
+      classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
+        filtered.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
+      classEl.value = 'all';
+    } else {
+      const uniqueClasses = [...new Set(window.UniStore.getEligibleCourseClassStudents().map(s => s.className))].sort();
+      classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
+        uniqueClasses.map(c => `<option value="${c}">${c}</option>`).join('');
+      classEl.value = 'all';
+    }
+  }
+
   function prepareCourseClassModal(cc = null) {
     const st = window.UniStore.getState();
     const modalEl = document.getElementById('courseClassModal');
@@ -262,6 +337,7 @@
       ccTempSelectedMssvs = new Set();
     }
 
+    refreshCourseClassAdminClasses(deptEl ? deptEl.value : '');
     renderChecklist();
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
@@ -349,8 +425,18 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.ccMainTab));
     });
 
-    document.getElementById('subjectSearchInput')?.addEventListener('input', renderSubjectsTable);
-    document.getElementById('subjectDeptFilter')?.addEventListener('change', renderSubjectsTable);
+    document.getElementById('subjectSearchInput')?.addEventListener('input', () => { currentSubjectPage = 1; renderSubjectsTable(); });
+    document.getElementById('subjectDeptFilter')?.addEventListener('change', () => { currentSubjectPage = 1; renderSubjectsTable(); });
+    document.getElementById('subjectPageSizeSelect')?.addEventListener('change', (e) => {
+      currentSubjectPageSize = parseInt(e.target.value, 10) || 5;
+      currentSubjectPage = 1;
+      renderSubjectsTable();
+    });
+    document.getElementById('ccPageSizeSelect')?.addEventListener('change', (e) => {
+      currentCcPageSize = parseInt(e.target.value, 10) || 5;
+      currentCcPage = 1;
+      renderCourseClassesTable();
+    });
 
     document.getElementById('btnOpenAddSubjectModal')?.addEventListener('click', () => {
       editingSubjectId = null;
@@ -398,6 +484,10 @@
     document.getElementById('courseClassSearchInput')?.addEventListener('input', renderCourseClassesTable);
     document.getElementById('btnOpenCreateCourseClassModal')?.addEventListener('click', () => prepareCourseClassModal(null));
     document.getElementById('ccStudentSearchInput')?.addEventListener('input', renderChecklist);
+    document.getElementById('ccDeptSelect')?.addEventListener('change', (e) => {
+      refreshCourseClassAdminClasses(e.target.value);
+      renderChecklist();
+    });
     document.getElementById('ccStudentClassFilter')?.addEventListener('change', renderChecklist);
     document.getElementById('btnCcSelectAllFiltered')?.addEventListener('click', () => {
       getFilteredChecklistStudents().forEach(s => ccTempSelectedMssvs.add(s.mssv));

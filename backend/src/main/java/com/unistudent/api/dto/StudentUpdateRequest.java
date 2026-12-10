@@ -17,6 +17,8 @@ public class StudentUpdateRequest {
 
     private String phone;
 
+    private Long administrativeClassId;
+
     private String studentClass;
 
     private Long departmentId;
@@ -35,6 +37,9 @@ public class StudentUpdateRequest {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+
+    public Long getAdministrativeClassId() { return administrativeClassId; }
+    public void setAdministrativeClassId(Long administrativeClassId) { this.administrativeClassId = administrativeClassId; }
 
     public String getStudentClass() { return studentClass; }
     public void setStudentClass(String studentClass) { this.studentClass = studentClass; }

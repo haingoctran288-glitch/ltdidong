@@ -4,6 +4,13 @@
 
   let currentTab = 'pending';
   let currentDetailId = null;
+  let currentLfPage = 1;
+  let currentLfPageSize = 6;
+
+  window.goToLostFoundPage = function (p) {
+    currentLfPage = p;
+    renderGrid();
+  };
 
   function getStatusBadgeHtml(item) {
     if (item.isReturned) return '<span class="badge bg-success-subtle text-success border border-success-subtle">Đã trao trả</span>';
@@ -51,7 +58,22 @@
       return matchTab && matchArea && matchSearch;
     });
 
-    if (filtered.length === 0) {
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentLfPageSize));
+    if (currentLfPage > totalPages) currentLfPage = totalPages;
+    if (currentLfPage < 1) currentLfPage = 1;
+    const startIdx = (currentLfPage - 1) * currentLfPageSize;
+    const endIdx = Math.min(startIdx + currentLfPageSize, totalItems);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    const infoEl = document.getElementById('lfPaginationInfo');
+    if (infoEl) {
+      infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 bài đăng' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} bài đăng`;
+    }
+    const pgEl = document.getElementById('lfPaginationControls');
+    if (pgEl) pgEl.innerHTML = window.UniLayout.renderPaginationHTML(currentLfPage, totalPages, 'goToLostFoundPage');
+
+    if (totalItems === 0) {
       const emptyMsg = currentTab === 'pending'
         ? 'Không có tin đồ thất lạc nào đang đợi duyệt.'
         : currentTab === 'approved'
@@ -61,7 +83,7 @@
       return;
     }
 
-    grid.innerHTML = filtered.map(item => {
+    grid.innerHTML = pageItems.map(item => {
       const typeBadge = item.type === 'found'
         ? '<span class="badge bg-success-subtle text-success">Nhặt được đồ</span>'
         : '<span class="badge bg-danger-subtle text-danger">Báo mất đồ</span>';
@@ -201,12 +223,18 @@
     document.querySelectorAll('#lostFoundTabNav [data-lf-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         currentTab = btn.dataset.lfTab;
+        currentLfPage = 1;
         renderGrid();
       });
     });
 
-    document.getElementById('lostFoundSearchInput')?.addEventListener('input', renderGrid);
-    document.getElementById('lostFoundAreaFilter')?.addEventListener('change', renderGrid);
+    document.getElementById('lostFoundSearchInput')?.addEventListener('input', () => { currentLfPage = 1; renderGrid(); });
+    document.getElementById('lostFoundAreaFilter')?.addEventListener('change', () => { currentLfPage = 1; renderGrid(); });
+    document.getElementById('lfPageSizeSelect')?.addEventListener('change', (e) => {
+      currentLfPageSize = parseInt(e.target.value, 10) || 6;
+      currentLfPage = 1;
+      renderGrid();
+    });
     renderGrid();
   });
 })(window);

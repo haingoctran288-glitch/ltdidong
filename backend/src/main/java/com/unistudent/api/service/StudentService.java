@@ -2,11 +2,13 @@ package com.unistudent.api.service;
 
 import com.unistudent.api.dto.StudentResponse;
 import com.unistudent.api.dto.StudentUpdateRequest;
+import com.unistudent.api.entity.AdministrativeClass;
 import com.unistudent.api.entity.Department;
 import com.unistudent.api.entity.Student;
 import com.unistudent.api.entity.User;
 import com.unistudent.api.entity.UserStatus;
 import com.unistudent.api.exception.AuthException;
+import com.unistudent.api.repository.AdministrativeClassRepository;
 import com.unistudent.api.repository.DepartmentRepository;
 import com.unistudent.api.repository.StudentRepository;
 import com.unistudent.api.repository.UserRepository;
@@ -23,14 +25,17 @@ public class StudentService {
     private final StudentRepository studentRepository;
     private final UserRepository userRepository;
     private final DepartmentRepository departmentRepository;
+    private final AdministrativeClassRepository administrativeClassRepository;
 
     public StudentService(
             StudentRepository studentRepository,
             UserRepository userRepository,
-            DepartmentRepository departmentRepository) {
+            DepartmentRepository departmentRepository,
+            AdministrativeClassRepository administrativeClassRepository) {
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.departmentRepository = departmentRepository;
+        this.administrativeClassRepository = administrativeClassRepository;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +84,20 @@ public class StudentService {
                     .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "DEPT_NOT_FOUND", "Không tìm thấy Khoa / Viện"));
         }
 
+        AdministrativeClass adminClass = student.getAdministrativeClass();
+        if (req.getAdministrativeClassId() != null) {
+            adminClass = administrativeClassRepository.findById(req.getAdministrativeClassId())
+                    .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "CLASS_NOT_FOUND", "Không tìm thấy Lớp hành chính"));
+        } else if (req.getStudentClass() != null) {
+            String clsCode = req.getStudentClass().trim();
+            if (clsCode.isEmpty()) {
+                adminClass = null;
+            } else {
+                adminClass = administrativeClassRepository.findByCodeIgnoreCase(clsCode)
+                        .orElseThrow(() -> new AuthException(HttpStatus.BAD_REQUEST, "CLASS_NOT_FOUND", "Không tìm thấy Lớp hành chính có mã: " + clsCode));
+            }
+        }
+
         user.setCode(code);
         user.setFullName(req.getFullName().trim());
         user.setEmail(email);
@@ -87,7 +106,7 @@ public class StudentService {
         user.setUpdatedAt(Instant.now());
         userRepository.saveAndFlush(user);
 
-        student.setStudentClass(req.getStudentClass() != null ? req.getStudentClass().trim() : null);
+        student.setAdministrativeClass(adminClass);
         student.setDepartment(dept);
         studentRepository.saveAndFlush(student);
 
@@ -142,7 +161,12 @@ public class StudentService {
             res.setStatus(u.getStatus().name());
             res.setAvatarColor(u.getAvatarColor());
         }
-        res.setStudentClass(s.getStudentClass());
+        if (s.getAdministrativeClass() != null) {
+            res.setAdministrativeClassId(s.getAdministrativeClass().getId());
+            res.setAdministrativeClassCode(s.getAdministrativeClass().getCode());
+            res.setAdministrativeClassName(s.getAdministrativeClass().getName());
+            res.setStudentClass(s.getAdministrativeClass().getCode());
+        }
         if (s.getDepartment() != null) {
             res.setDepartmentId(s.getDepartment().getId());
             res.setDepartmentName(s.getDepartment().getName());

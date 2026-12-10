@@ -106,7 +106,9 @@ public class AuthService {
             });
         } else if (user.getRole() == UserRole.STUDENT) {
             studentRepository.findByUserId(user.getId()).ifPresent(student -> {
-                dto.setStudentClass(student.getStudentClass());
+                if (student.getAdministrativeClass() != null) {
+                    dto.setStudentClass(student.getAdministrativeClass().getCode());
+                }
                 if (student.getDepartment() != null) {
                     dto.setDepartmentId(student.getDepartment().getId());
                     dto.setDepartmentName(student.getDepartment().getName());

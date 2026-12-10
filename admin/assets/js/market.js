@@ -4,6 +4,13 @@
 
   let currentTab = 'pending';
   let currentDetailId = null;
+  let currentMkPage = 1;
+  let currentMkPageSize = 8;
+
+  window.goToMarketPage = function (p) {
+    currentMkPage = p;
+    renderGrid();
+  };
 
   function getStatusBadgeHtml(status) {
     return status === 'approved'
@@ -49,7 +56,22 @@
       return matchTab && matchCat && matchSearch;
     });
 
-    if (filtered.length === 0) {
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentMkPageSize));
+    if (currentMkPage > totalPages) currentMkPage = totalPages;
+    if (currentMkPage < 1) currentMkPage = 1;
+    const startIdx = (currentMkPage - 1) * currentMkPageSize;
+    const endIdx = Math.min(startIdx + currentMkPageSize, totalItems);
+    const pageItems = filtered.slice(startIdx, endIdx);
+
+    const infoEl = document.getElementById('mkPaginationInfo');
+    if (infoEl) {
+      infoEl.innerText = totalItems === 0 ? 'Hiển thị 0–0 trên tổng số 0 bài đăng' : `Hiển thị ${startIdx + 1}–${endIdx} trên tổng số ${totalItems} bài đăng`;
+    }
+    const pgEl = document.getElementById('mkPaginationControls');
+    if (pgEl) pgEl.innerHTML = window.UniLayout.renderPaginationHTML(currentMkPage, totalPages, 'goToMarketPage');
+
+    if (totalItems === 0) {
       const emptyMsg = currentTab === 'pending'
         ? 'Không có bài đăng chợ sinh viên nào đang đợi duyệt.'
         : 'Không có bài đăng đã duyệt nào phù hợp với bộ lọc.';
@@ -57,7 +79,7 @@
       return;
     }
 
-    grid.innerHTML = filtered.map(item => {
+    grid.innerHTML = pageItems.map(item => {
       const catBadge = getCategoryBadgeHtml(item.category);
       const approvalBadge = getStatusBadgeHtml(item.approvalStatus);
       const oldPriceHtml = item.oldPriceText ? ` <span class="text-muted text-decoration-line-through small fw-normal">${item.oldPriceText}</span>` : '';
@@ -164,12 +186,18 @@
     document.querySelectorAll('#marketTabNav [data-mk-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         currentTab = btn.dataset.mkTab;
+        currentMkPage = 1;
         renderGrid();
       });
     });
 
-    document.getElementById('marketSearchInput')?.addEventListener('input', renderGrid);
-    document.getElementById('marketCategoryFilter')?.addEventListener('change', renderGrid);
+    document.getElementById('marketSearchInput')?.addEventListener('input', () => { currentMkPage = 1; renderGrid(); });
+    document.getElementById('marketCategoryFilter')?.addEventListener('change', () => { currentMkPage = 1; renderGrid(); });
+    document.getElementById('mkPageSizeSelect')?.addEventListener('change', (e) => {
+      currentMkPageSize = parseInt(e.target.value, 10) || 8;
+      currentMkPage = 1;
+      renderGrid();
+    });
     renderGrid();
   });
 })(window);

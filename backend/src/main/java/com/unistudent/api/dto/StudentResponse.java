@@ -7,6 +7,9 @@ public class StudentResponse {
     private String fullName;
     private String email;
     private String phone;
+    private Long administrativeClassId;
+    private String administrativeClassCode;
+    private String administrativeClassName;
     private String studentClass;
     private Long departmentId;
     private String departmentName;
@@ -30,6 +33,15 @@ public class StudentResponse {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+
+    public Long getAdministrativeClassId() { return administrativeClassId; }
+    public void setAdministrativeClassId(Long administrativeClassId) { this.administrativeClassId = administrativeClassId; }
+
+    public String getAdministrativeClassCode() { return administrativeClassCode; }
+    public void setAdministrativeClassCode(String administrativeClassCode) { this.administrativeClassCode = administrativeClassCode; }
+
+    public String getAdministrativeClassName() { return administrativeClassName; }
+    public void setAdministrativeClassName(String administrativeClassName) { this.administrativeClassName = administrativeClassName; }
 
     public String getStudentClass() { return studentClass; }
     public void setStudentClass(String studentClass) { this.studentClass = studentClass; }
