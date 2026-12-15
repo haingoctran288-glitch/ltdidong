@@ -2,9 +2,12 @@ package com.unistudent.api.service;
 
 import com.unistudent.api.dto.LoginRequest;
 import com.unistudent.api.dto.LoginResponse;
+import com.unistudent.api.dto.RegisterRequest;
 import com.unistudent.api.dto.UserProfileResponse;
 import com.unistudent.api.entity.*;
 import com.unistudent.api.exception.AuthException;
+import com.unistudent.api.repository.AdministrativeClassRepository;
+import com.unistudent.api.repository.DepartmentRepository;
 import com.unistudent.api.repository.LecturerRepository;
 import com.unistudent.api.repository.StudentRepository;
 import com.unistudent.api.repository.UserRepository;
@@ -14,12 +17,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
     private final LecturerRepository lecturerRepository;
     private final StudentRepository studentRepository;
+    private final DepartmentRepository departmentRepository;
+    private final AdministrativeClassRepository administrativeClassRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
@@ -27,11 +34,15 @@ public class AuthService {
             UserRepository userRepository,
             LecturerRepository lecturerRepository,
             StudentRepository studentRepository,
+            DepartmentRepository departmentRepository,
+            AdministrativeClassRepository administrativeClassRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService) {
         this.userRepository = userRepository;
         this.lecturerRepository = lecturerRepository;
         this.studentRepository = studentRepository;
+        this.departmentRepository = departmentRepository;
+        this.administrativeClassRepository = administrativeClassRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
@@ -75,6 +86,83 @@ public class AuthService {
         return new LoginResponse(token, jwtService.getExpirationMs(), profile);
     }
 
+    @Transactional
+    public void register(RegisterRequest request) {
+        String fullName = request.getFullName().trim();
+        String code = request.getCode().trim().toUpperCase();
+        String phone = request.getPhone().trim();
+        String email = request.getEmail().trim().toLowerCase();
+
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw new AuthException(
+                    HttpStatus.BAD_REQUEST,
+                    "PASSWORD_MISMATCH",
+                    "Mật khẩu xác nhận không khớp"
+            );
+        }
+
+        if (userRepository.findByCodeIgnoreCase(code).isPresent()) {
+            throw new AuthException(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_CODE",
+                    "Mã số sinh viên (MSSV) này đã được đăng ký"
+            );
+        }
+
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+            throw new AuthException(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_EMAIL",
+                    "Email sinh viên này đã được sử dụng"
+            );
+        }
+
+        Department department = departmentRepository.findById(request.getDepartmentId())
+                .orElseThrow(() -> new AuthException(
+                        HttpStatus.BAD_REQUEST,
+                        "DEPARTMENT_NOT_FOUND",
+                        "Khoa / Viện không tồn tại"
+                ));
+
+        AdministrativeClass adminClass = null;
+        if (request.getAdministrativeClassId() != null) {
+            adminClass = administrativeClassRepository.findById(request.getAdministrativeClassId())
+                    .orElseThrow(() -> new AuthException(
+                            HttpStatus.BAD_REQUEST,
+                            "CLASS_NOT_FOUND",
+                            "Lớp hành chính không tồn tại"
+                    ));
+            if (adminClass.getDepartment() != null
+                    && !adminClass.getDepartment().getId().equals(department.getId())) {
+                throw new AuthException(
+                        HttpStatus.BAD_REQUEST,
+                        "CLASS_DEPARTMENT_MISMATCH",
+                        "Lớp hành chính không thuộc Khoa / Viện đã chọn"
+                );
+            }
+        }
+
+        Instant now = Instant.now();
+        User user = new User();
+        user.setCode(code);
+        user.setFullName(fullName);
+        user.setEmail(email);
+        user.setPhone(phone);
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setRole(UserRole.STUDENT);
+        user.setStatus(UserStatus.pending);
+        user.setAvatarColor("#2563eb");
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        User savedUser = userRepository.save(user);
+
+        Student student = new Student();
+        student.setUser(savedUser);
+        student.setDepartment(department);
+        student.setAdministrativeClass(adminClass);
+        studentRepository.save(student);
+    }
+
     @Transactional(readOnly = true)
     public UserProfileResponse getCurrentProfile(String emailOrCode) {
         User user = userRepository.findByEmailIgnoreCaseOrCodeIgnoreCase(emailOrCode, emailOrCode)
@@ -107,6 +195,9 @@ public class AuthService {
         } else if (user.getRole() == UserRole.STUDENT) {
             studentRepository.findByUserId(user.getId()).ifPresent(student -> {
                 if (student.getAdministrativeClass() != null) {
+                    dto.setAdministrativeClassId(student.getAdministrativeClass().getId());
+                    dto.setAdministrativeClassCode(student.getAdministrativeClass().getCode());
+                    dto.setAdministrativeClassName(student.getAdministrativeClass().getName());
                     dto.setStudentClass(student.getAdministrativeClass().getCode());
                 }
                 if (student.getDepartment() != null) {

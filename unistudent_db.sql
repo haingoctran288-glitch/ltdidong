@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 15, 2026 lúc 12:20 PM
+-- Thời gian đã tạo: Th12 15, 2026 lúc 02:19 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.2.12
 
@@ -93,13 +93,15 @@ CREATE TABLE `attendance_records` (
 --
 
 INSERT INTO `attendance_records` (`id`, `session_id`, `student_id`, `status`, `check_in_method`, `checked_in_at`, `note`) VALUES
-(1, 1, 1, 'present', 'QR', '2026-12-10 18:55:43', NULL),
+(1, 1, 1, 'present', 'MANUAL', '2026-12-15 18:32:40', NULL),
 (2, 1, 2, 'present', 'QR', '2026-12-10 18:55:43', NULL),
 (3, 1, 4, 'absent', 'MANUAL', NULL, NULL),
 (4, 1, 5, 'present', 'QR', '2026-12-10 18:55:43', NULL),
 (5, 1, 8, 'present', 'MANUAL', '2026-12-10 18:55:43', NULL),
 (6, 2, 1, 'present', 'QR', '2026-12-10 18:55:43', NULL),
-(7, 2, 2, 'present', 'QR', '2026-12-10 18:55:43', NULL);
+(7, 2, 2, 'present', 'QR', '2026-12-10 18:55:43', NULL),
+(8, 4, 1, 'present', 'MANUAL', '2026-12-15 18:33:51', NULL),
+(9, 5, 1, 'present', 'MANUAL', '2026-12-15 20:11:19', NULL);
 
 -- --------------------------------------------------------
 
@@ -131,7 +133,9 @@ CREATE TABLE `attendance_sessions` (
 INSERT INTO `attendance_sessions` (`id`, `course_class_id`, `schedule_id`, `session_date`, `from_period`, `to_period`, `start_time`, `end_time`, `is_makeup`, `qr_token`, `qr_active`, `qr_expires_at`, `created_at`, `updated_at`) VALUES
 (1, 1, 1, '2026-12-03', 1, 5, '07:30:00', '11:30:00', 0, 'QR-PAST-001', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (2, 1, 1, '2026-12-10', 1, 5, '07:30:00', '11:30:00', 0, 'QR-TODAY-CA1', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(3, 1, 2, '2026-12-10', 6, 10, '12:30:00', '16:30:00', 0, 'QR-TODAY-CA2', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+(3, 1, 2, '2026-12-10', 6, 10, '12:30:00', '16:30:00', 0, 'QR-TODAY-CA2', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(4, 1, 2, '2026-12-15', 6, 10, '12:30:00', '16:30:00', 0, NULL, 0, NULL, '2026-12-15 04:33:51', '2026-12-15 04:33:51'),
+(5, 11, 6, '2026-12-15', 11, 15, '17:30:00', '21:15:00', 0, 'UNI-TEST001-2026-12-15-D5FFACDA', 1, '2026-12-15 20:01:48', '2026-12-15 04:39:50', '2026-12-15 06:01:38');
 
 -- --------------------------------------------------------
 
@@ -849,7 +853,7 @@ CREATE TABLE `subjects` (
 --
 
 INSERT INTO `subjects` (`id`, `code`, `name`, `credits`, `department_id`, `status`, `created_at`, `updated_at`) VALUES
-(1, 'INT1401', 'Thực hành lập trình di động', 3, 4, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(1, 'INT1401', 'Thực hành lập trình di động', 3, 4, 'active', '2026-12-10 11:55:43', '2026-12-15 05:20:50'),
 (2, 'INT1402', 'Lập trình Java nâng cao (Spring Boot)', 3, 4, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (3, 'INT1403', 'Kiến trúc & Thiết kế Phần mềm', 3, 4, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (4, 'INT1101', 'Nhập môn lập trình', 3, 4, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
@@ -924,7 +928,7 @@ INSERT INTO `users` (`id`, `code`, `full_name`, `email`, `password_hash`, `phone
 (35, 'GV00420', 'Võ Hoàng Nam', 'gv.pending20@school.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0904 420 020', 'LECTURER', 'pending', '#f59e0b', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (36, '21050189', 'Nguyễn Văn An', 'an.nv2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0912 345 678', 'STUDENT', 'active', '#4f46e5', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (37, '21050234', 'Trần Thị Mai', 'mai.tt2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0988 765 432', 'STUDENT', 'active', '#10b981', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(38, '21050999', 'Hoàng Minh Đức', 'duc.hm2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0977 111 222', 'STUDENT', 'locked', '#64748b', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(38, '21050999', 'Hoàng Minh Đức', 'duc.hm2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0977 111 222', 'STUDENT', 'active', '#64748b', '2026-12-10 11:55:43', '2026-12-15 05:20:12'),
 (39, '21050311', 'Vũ Thị Hương Giang', 'giang.vth2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0918 223 344', 'STUDENT', 'active', '#0ea5e9', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (40, '21050445', 'Bùi Tấn Phát', 'phat.bt2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0936 778 899', 'STUDENT', 'active', '#4f46e5', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (41, '21050719', 'Nguyễn Ngọc Linh', 'linh.nn2105@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0945 123 789', 'STUDENT', 'active', '#10b981', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
@@ -1384,13 +1388,13 @@ ALTER TABLE `administrative_classes`
 -- AUTO_INCREMENT cho bảng `attendance_records`
 --
 ALTER TABLE `attendance_records`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT cho bảng `attendance_sessions`
 --
 ALTER TABLE `attendance_sessions`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT cho bảng `course_classes`

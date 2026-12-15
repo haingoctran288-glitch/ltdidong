@@ -12,6 +12,9 @@ public class UserProfileResponse {
     private Long departmentId;
     private String departmentName;
     private String studentClass;
+    private Long administrativeClassId;
+    private String administrativeClassCode;
+    private String administrativeClassName;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -45,4 +48,13 @@ public class UserProfileResponse {
 
     public String getStudentClass() { return studentClass; }
     public void setStudentClass(String studentClass) { this.studentClass = studentClass; }
+
+    public Long getAdministrativeClassId() { return administrativeClassId; }
+    public void setAdministrativeClassId(Long administrativeClassId) { this.administrativeClassId = administrativeClassId; }
+
+    public String getAdministrativeClassCode() { return administrativeClassCode; }
+    public void setAdministrativeClassCode(String administrativeClassCode) { this.administrativeClassCode = administrativeClassCode; }
+
+    public String getAdministrativeClassName() { return administrativeClassName; }
+    public void setAdministrativeClassName(String administrativeClassName) { this.administrativeClassName = administrativeClassName; }
 }

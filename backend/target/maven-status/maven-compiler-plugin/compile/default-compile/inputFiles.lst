@@ -9,6 +9,8 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminStudentController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminSubjectController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AuthController.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\PublicCatalogController.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\StudentPortalController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AdministrativeClassRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AdministrativeClassResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AdministrativeClassStudentsResponse.java
@@ -29,6 +31,7 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\LoginRe
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\LoginResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ManualAttendanceRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\OpenRotateQrRequest.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\RegisterRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleCancelDateRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleResponse.java
@@ -74,6 +77,7 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\Cou
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\DepartmentService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\LecturerService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\ScheduleService.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\StudentPortalService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\StudentService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\SubjectService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\UnistudentApiApplication.java

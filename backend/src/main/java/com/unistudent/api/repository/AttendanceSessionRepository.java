@@ -15,4 +15,7 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
     Optional<AttendanceSession> findByCourseClassIdAndSessionDateAndFromPeriodAndToPeriod(
             Long courseClassId, LocalDate sessionDate, Integer fromPeriod, Integer toPeriod
     );
+
+    @EntityGraph(attributePaths = {"courseClass", "courseClass.subject", "schedule"})
+    Optional<AttendanceSession> findByQrToken(String qrToken);
 }
