@@ -149,7 +149,8 @@
     document.getElementById('subjCreditsInput').value = sb.credits;
     const deptSelect = document.getElementById('subjDeptSelect');
     if (deptSelect) {
-      deptSelect.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      deptSelect.innerHTML = '<option value="" disabled>-- Chọn Khoa phụ trách --</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
       deptSelect.value = sb.departmentId ? String(sb.departmentId) : '';
     }
     document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
@@ -273,6 +274,12 @@
   function renderChecklist() {
     const listEl = document.getElementById('ccStudentChecklist');
     if (!listEl) return;
+    const deptId = document.getElementById('ccDeptSelect')?.value || '';
+    if (!deptId) {
+      listEl.innerHTML = '<div class="text-center py-4 text-muted small"><i class="bi bi-info-circle me-1"></i>Vui lòng chọn <strong>Khoa / Viện đào tạo</strong> để tải danh sách lớp và sinh viên.</div>';
+      updateSelectedBadge();
+      return;
+    }
     const students = getFilteredChecklistStudents();
     if (students.length === 0) {
       listEl.innerHTML = '<div class="text-center py-4 text-muted small">Không có sinh viên đang hoạt động nào thuộc Khoa / bộ lọc này.</div>';
@@ -309,20 +316,31 @@
 
   function refreshCourseClassDepartmentControls(deptId, selectedLecturerId = '') {
     const teacherEl = document.getElementById('ccTeacherSelect');
+    const classEl = document.getElementById('ccStudentClassFilter');
+    if (!deptId) {
+      if (teacherEl) {
+        teacherEl.disabled = true;
+        teacherEl.innerHTML = '<option value="" selected disabled>-- Vui lòng chọn Khoa trước --</option>';
+      }
+      if (classEl) {
+        classEl.disabled = true;
+        classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>';
+        classEl.value = 'all';
+      }
+      return;
+    }
+
     if (teacherEl) {
-      const filteredLecturers = deptId
-        ? activeLecturersCache.filter(l => String(l.departmentId) === String(deptId))
-        : activeLecturersCache;
+      teacherEl.disabled = false;
+      const filteredLecturers = activeLecturersCache.filter(l => String(l.departmentId) === String(deptId));
       teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
         filteredLecturers.map(l => `<option value="${l.id}">${l.fullName} (${l.code})</option>`).join('');
       if (selectedLecturerId) teacherEl.value = String(selectedLecturerId);
     }
 
-    const classEl = document.getElementById('ccStudentClassFilter');
     if (classEl) {
-      const filteredClasses = deptId
-        ? adminClassesCache.filter(c => String(c.departmentId) === String(deptId))
-        : adminClassesCache;
+      classEl.disabled = false;
+      const filteredClasses = adminClassesCache.filter(c => String(c.departmentId) === String(deptId));
       classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
         filteredClasses.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
       classEl.value = 'all';
@@ -344,7 +362,8 @@
     document.getElementById('ccStudentChecklist')?.classList.remove('border-danger');
 
     if (deptEl) {
-      deptEl.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      deptEl.innerHTML = '<option value="" selected disabled>-- Chọn Khoa / Viện --</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
     }
     if (courseEl) {
       courseEl.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
@@ -366,9 +385,8 @@
       if (titleEl) titleEl.innerText = 'Tạo Lớp học phần mới';
       if (codeEl) codeEl.value = '';
       if (courseEl) courseEl.value = '';
-      const defaultDeptId = departmentsCache[0]?.id || '';
-      if (deptEl) deptEl.value = defaultDeptId ? String(defaultDeptId) : '';
-      refreshCourseClassDepartmentControls(defaultDeptId, '');
+      if (deptEl) deptEl.value = '';
+      refreshCourseClassDepartmentControls('', '');
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần';
       ccTempSelectedIds = new Set();
     }
@@ -478,7 +496,9 @@
       document.getElementById('subjCreditsInput').value = 3;
       const deptSelect = document.getElementById('subjDeptSelect');
       if (deptSelect) {
-        deptSelect.innerHTML = departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+        deptSelect.innerHTML = '<option value="" selected disabled>-- Chọn Khoa phụ trách --</option>' +
+          departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+        deptSelect.value = '';
       }
       document.querySelectorAll('#formSubject .is-invalid').forEach(e => e.classList.remove('is-invalid'));
       document.querySelectorAll('#formSubject .field-error-msg').forEach(e => e.classList.add('d-none'));
@@ -489,19 +509,31 @@
       e.preventDefault();
       const codeEl = document.getElementById('subjCodeInput');
       const nameEl = document.getElementById('subjNameInput');
+      const creditsEl = document.getElementById('subjCreditsInput');
+      const deptEl = document.getElementById('subjDeptSelect');
       let hasErr = false;
-      [[codeEl, 'errorSubjCode'], [nameEl, 'errorSubjName']].forEach(([el, eid]) => {
+      [[codeEl, 'errorSubjCode'], [nameEl, 'errorSubjName'], [deptEl, 'errorSubjDept']].forEach(([el, eid]) => {
         const err = document.getElementById(eid);
-        if (!el.value.trim()) { el.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
+        if (!el || !el.value.trim()) { el?.classList.add('is-invalid'); err?.classList.remove('d-none'); hasErr = true; }
         else { el.classList.remove('is-invalid'); err?.classList.add('d-none'); }
       });
+      const creditsVal = parseInt(creditsEl?.value || '', 10);
+      const errCredits = document.getElementById('errorSubjCredits');
+      if (!Number.isInteger(creditsVal) || creditsVal < 1 || creditsVal > 10) {
+        creditsEl?.classList.add('is-invalid');
+        errCredits?.classList.remove('d-none');
+        hasErr = true;
+      } else {
+        creditsEl?.classList.remove('is-invalid');
+        errCredits?.classList.add('d-none');
+      }
       if (hasErr) return;
 
       const payload = {
         code: codeEl.value.trim().toUpperCase(),
         name: nameEl.value.trim(),
-        credits: parseInt(document.getElementById('subjCreditsInput').value, 10) || 3,
-        departmentId: Number(document.getElementById('subjDeptSelect').value)
+        credits: creditsVal,
+        departmentId: Number(deptEl.value)
       };
 
       try {
@@ -534,6 +566,8 @@
     });
 
     document.getElementById('ccDeptSelect')?.addEventListener('change', (e) => {
+      e.target.classList.remove('is-invalid');
+      document.getElementById('errorCcDept')?.classList.add('d-none');
       refreshCourseClassDepartmentControls(e.target.value, '');
       renderChecklist();
     });
@@ -556,7 +590,7 @@
       const teacherEl = document.getElementById('ccTeacherSelect');
       let hasErr = false;
 
-      [[codeEl, 'errorCcCode'], [courseEl, 'errorCcCourse'], [teacherEl, 'errorCcTeacher']].forEach(([el, eid]) => {
+      [[codeEl, 'errorCcCode'], [courseEl, 'errorCcCourse'], [deptEl, 'errorCcDept'], [teacherEl, 'errorCcTeacher']].forEach(([el, eid]) => {
         const err = document.getElementById(eid);
         if (!el || !el.value.trim()) {
           el?.classList.add('is-invalid');

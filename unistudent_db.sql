@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 10, 2026 lúc 01:17 PM
+-- Thời gian đã tạo: Th12 15, 2026 lúc 12:20 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.2.12
 
@@ -165,7 +165,8 @@ INSERT INTO `course_classes` (`id`, `code`, `subject_id`, `department_id`, `lect
 (7, 'DDT-101', 8, 3, 10, 'HK1-2026', 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (8, 'CHTP-101', 9, 5, 11, 'HK1-2026', 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (9, 'KTTC-101', 11, 7, 7, 'HK1-2026', 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(10, 'NN-101', 12, 9, 6, 'HK1-2026', 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+(10, 'NN-101', 12, 9, 6, 'HK1-2026', 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(11, 'TEST001', 4, 4, 5, 'HK1-2026', 'active', '2026-12-15 03:39:03', '2026-12-15 03:39:03');
 
 -- --------------------------------------------------------
 
@@ -257,7 +258,11 @@ INSERT INTO `course_class_students` (`course_class_id`, `student_id`, `enrolled_
 (10, 257, '2026-12-10 11:55:44'),
 (10, 258, '2026-12-10 11:55:44'),
 (10, 259, '2026-12-10 11:55:44'),
-(10, 260, '2026-12-10 11:55:44');
+(10, 260, '2026-12-10 11:55:44'),
+(11, 1, '2026-12-15 10:39:03'),
+(11, 2, '2026-12-15 10:39:03'),
+(11, 4, '2026-12-15 10:39:03'),
+(11, 8, '2026-12-15 10:39:03');
 
 -- --------------------------------------------------------
 
@@ -473,7 +478,9 @@ INSERT INTO `schedules` (`id`, `course_class_id`, `subject_id`, `department_id`,
 (2, 1, 1, 4, 1, NULL, 'regular_class', 'Nhà A', 'A205', 3, 6, 10, '12:30:00', '16:30:00', '2026-12-10', '2027-02-08', NULL, NULL, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (3, 2, 2, 4, 2, NULL, 'regular_class', 'Nhà B', 'B302', 5, 1, 4, '07:30:00', '10:45:00', '2026-12-10', '2027-02-08', NULL, NULL, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (4, 3, 3, 4, 3, NULL, 'regular_class', 'Nhà B', 'B204', 3, 1, 3, '07:30:00', '09:30:00', '2026-12-10', '2027-02-08', NULL, NULL, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(5, 4, 4, 4, 4, 3, 'exam', 'Nhà C', 'C101', NULL, NULL, NULL, '09:00:00', '10:30:00', '2026-12-24', '2026-12-24', 'Thực hành máy', 90, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+(5, 4, 4, 4, 4, 3, 'exam', 'Nhà C', 'C101', NULL, NULL, NULL, '09:00:00', '10:30:00', '2026-12-24', '2026-12-24', 'Thực hành máy', 90, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(6, 11, 4, 4, 5, NULL, 'regular_class', 'Khu A', 'A101', 3, 11, 15, '17:30:00', '21:15:00', '2026-12-15', '2027-01-05', NULL, NULL, 'active', '2026-12-15 03:54:45', '2026-12-15 03:54:45'),
+(8, 9, 11, 7, 7, NULL, 'regular_class', 'Khu B', 'B103', 3, 11, 15, '17:30:00', '21:15:00', '2026-12-15', '2027-01-26', NULL, NULL, 'active', '2026-12-15 03:55:49', '2026-12-15 03:55:49');
 
 -- --------------------------------------------------------
 
@@ -1389,7 +1396,7 @@ ALTER TABLE `attendance_sessions`
 -- AUTO_INCREMENT cho bảng `course_classes`
 --
 ALTER TABLE `course_classes`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT cho bảng `departments`
@@ -1425,7 +1432,7 @@ ALTER TABLE `notifications`
 -- AUTO_INCREMENT cho bảng `schedules`
 --
 ALTER TABLE `schedules`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT cho bảng `schedule_cancellations`

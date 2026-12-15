@@ -614,16 +614,32 @@
       }
     }
 
+    function resolveBuildingId(buildingName) {
+      if (!buildingName) return '';
+      const norm = buildingName.trim().toLowerCase();
+      if (norm === 'khu a' || norm === 'nhà a' || norm === 'tòa khu a') return 'toa_a';
+      if (norm === 'khu b' || norm === 'nhà b' || norm === 'tòa khu b') return 'toa_b';
+      if (norm === 'khu c' || norm === 'nhà c' || norm === 'tòa khu c') return 'toa_c';
+      if (norm === 'khu d' || norm === 'nhà d' || norm === 'giảng đường d' || norm === 'tòa khu d') return 'toa_d';
+      const found = window.UniStore.MOCK_INFRA.buildings.find(b => b.name.toLowerCase() === norm || b.id === norm);
+      return found ? found.id : '';
+    }
+
     function populateBuildingRooms(buildingId, prefillRoom = '') {
       if (!buildingId) {
         roomSelect.disabled = true;
-        roomSelect.innerHTML = '<option value="" selected disabled>-- Vui lòng chọn Tòa nhà trước --</option>';
+        roomSelect.innerHTML = '<option value="" selected disabled>-- Chọn Phòng --</option>';
         return;
       }
       const rooms = window.UniStore.MOCK_INFRA.rooms[buildingId] || [];
       roomSelect.disabled = false;
-      roomSelect.innerHTML = '<option value="" selected disabled>-- Chọn Phòng --</option>' + rooms.map(r => `<option value="${r.name}">${r.name}</option>`).join('');
-      roomSelect.value = prefillRoom || '';
+      const roomNames = rooms.map(r => r.name);
+      if (prefillRoom && !roomNames.includes(prefillRoom)) {
+        roomNames.push(prefillRoom);
+      }
+      roomSelect.innerHTML = '<option value="" selected disabled>-- Chọn Phòng --</option>' +
+        roomNames.map(name => `<option value="${name}">${name}</option>`).join('');
+      roomSelect.value = prefillRoom && roomNames.includes(prefillRoom) ? prefillRoom : '';
       clearErr(roomSelect, 'errorRoom');
     }
 
@@ -692,8 +708,7 @@
         courseClassId: item.courseClassId
       });
 
-      const matchedBld = window.UniStore.MOCK_INFRA.buildings.find(b => b.name === item.building) || window.UniStore.MOCK_INFRA.buildings[0];
-      const bldId = matchedBld ? matchedBld.id : 'toa_a';
+      const bldId = resolveBuildingId(item.building);
       buildingSelect.value = bldId;
       populateBuildingRooms(bldId, item.room);
 

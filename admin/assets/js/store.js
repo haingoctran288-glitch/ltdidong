@@ -1056,16 +1056,16 @@
 
   const MOCK_INFRA = {
     buildings: [
-      { id: 'toa_a', name: 'Nhà A' },
-      { id: 'toa_b', name: 'Nhà B' },
-      { id: 'toa_c', name: 'Nhà C' },
-      { id: 'toa_d', name: 'Giảng đường D' }
+      { id: 'toa_a', name: 'Khu A' },
+      { id: 'toa_b', name: 'Khu B' },
+      { id: 'toa_c', name: 'Khu C' },
+      { id: 'toa_d', name: 'Khu D' }
     ],
     rooms: {
-      toa_a: [{ name: 'A205' }, { name: 'A301' }, { name: 'A305' }, { name: 'A404' }],
-      toa_b: [{ name: 'B102' }, { name: 'B203' }, { name: 'B204' }, { name: 'B302' }],
-      toa_c: [{ name: 'C101' }, { name: 'C102' }, { name: 'C201' }],
-      toa_d: [{ name: 'D102' }, { name: 'D207' }]
+      toa_a: ['A101', 'A102', 'A103', 'A201', 'A202', 'A203', 'A301', 'A302', 'A303'].map(name => ({ name })),
+      toa_b: ['B101', 'B102', 'B103', 'B201', 'B202', 'B203', 'B301', 'B302', 'B303'].map(name => ({ name })),
+      toa_c: ['C101', 'C102', 'C103', 'C201', 'C202', 'C203', 'C301', 'C302', 'C303'].map(name => ({ name })),
+      toa_d: ['D101', 'D102', 'D103', 'D201', 'D202', 'D203', 'D301', 'D302', 'D303'].map(name => ({ name }))
     }
   };
 

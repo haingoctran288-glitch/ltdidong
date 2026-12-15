@@ -142,10 +142,12 @@
               <div class="col-md-4">
                 <label class="form-label small fw-semibold text-secondary">Số tín chỉ <span class="text-danger">*</span></label>
                 <input type="number" min="1" max="10" class="form-control" id="subjCreditsInput" value="3">
+                <div class="field-error-msg d-none" id="errorSubjCredits"><i class="bi bi-exclamation-circle-fill"></i> Nhập số tín chỉ (1–10)</div>
               </div>
               <div class="col-md-8">
                 <label class="form-label small fw-semibold text-secondary">Khoa phụ trách <span class="text-danger">*</span></label>
                 <select class="form-select form-select-custom" id="subjDeptSelect"></select>
+                <div class="field-error-msg d-none" id="errorSubjDept"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn Khoa phụ trách</div>
               </div>
             </div>
           </div>
@@ -193,6 +195,7 @@
               <div class="col-md-6">
                 <label class="form-label small fw-semibold text-secondary">Khoa / Viện đào tạo <span class="text-danger">*</span></label>
                 <select class="form-select form-select-custom" id="ccDeptSelect"></select>
+                <div class="field-error-msg d-none" id="errorCcDept"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn Khoa / Viện đào tạo</div>
               </div>
               <div class="col-md-6">
                 <label class="form-label small fw-semibold text-secondary">Giảng viên phụ trách <span class="text-danger">*</span></label>
@@ -309,6 +312,6 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="../assets/js/store.js?v=20261210b"></script>
   <script src="../assets/js/layout.js?v=20261210b"></script>
-  <script src="../assets/js/courses.js?v=20261210b"></script>
+  <script src="../assets/js/courses.js?v=20261215b"></script>
 </body>
 </html>
