@@ -29,4 +29,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
             "proctor2Lecturer.user"
     })
     Optional<Schedule> findWithDetailsById(Long id);
+
+    @EntityGraph(attributePaths = {"courseClass", "subject", "department", "lecturer", "lecturer.user"})
+    List<Schedule> findByCourseClassIdOrderByIdAsc(Long courseClassId);
 }

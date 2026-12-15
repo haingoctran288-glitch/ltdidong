@@ -1,5 +1,6 @@
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\config\SecurityConfig.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminAdministrativeClassController.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminAttendanceController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminCourseClassController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminDepartmentController.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\controller\AdminHealthController.java
@@ -13,6 +14,9 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\Adminis
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AdministrativeClassStudentsResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ApiMessageResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AssignStudentsRequest.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AttendanceCourseClassDto.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AttendanceOverviewResponse.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\AttendanceSessionDto.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\CourseClassDetailResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\CourseClassRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\CourseClassResponse.java
@@ -23,6 +27,8 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\Lecture
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\LecturerUpdateRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\LoginRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\LoginResponse.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ManualAttendanceRequest.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\OpenRotateQrRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleCancelDateRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleRequest.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\ScheduleResponse.java
@@ -33,6 +39,8 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\Subject
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\SubjectResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\dto\UserProfileResponse.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\AdministrativeClass.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\AttendanceRecord.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\AttendanceSession.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\CourseClass.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\Department.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\Lecturer.java
@@ -46,6 +54,8 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\entity\User
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\exception\AuthException.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\exception\GlobalExceptionHandler.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\AdministrativeClassRepository.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\AttendanceRecordRepository.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\AttendanceSessionRepository.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\CourseClassRepository.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\DepartmentRepository.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\repository\LecturerRepository.java
@@ -58,6 +68,7 @@ C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\security\Cu
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\security\JwtAuthenticationFilter.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\security\JwtService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\AdministrativeClassService.java
+C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\AttendanceService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\AuthService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\CourseClassService.java
 C:\xampp\htdocs\laptrinh_dd\backend\src\main\java\com\unistudent\api\service\DepartmentService.java

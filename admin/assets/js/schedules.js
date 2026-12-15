@@ -205,10 +205,22 @@
     const badgeHTML = isMakeup
       ? '<span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1 fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Lịch học bù</span>'
       : '<span class="badge-schedule-class"><i class="bi bi-circle-fill"></i> Lịch học</span>';
-    const attUrl = window.UniLayout.buildRouteUrl(
-      'attendance',
-      `?course=${encodeURIComponent(s.course)}&date=${encodeURIComponent(window.UniStore.toISODate(currentSelectedDate))}&periods=${encodeURIComponent(s.periods || '')}`
-    );
+    const attParams = new URLSearchParams();
+    if (s.courseClassId) attParams.set('courseClassId', String(s.courseClassId));
+    if (s.classSection) attParams.set('courseCode', s.classSection);
+    if (s.id) attParams.set('scheduleId', String(s.id));
+    attParams.set('course', s.course || '');
+    attParams.set('date', window.UniStore.toISODate(currentSelectedDate));
+    if (s.fromPeriod && s.toPeriod) {
+      attParams.set('periods', `${s.fromPeriod}-${s.toPeriod}`);
+      attParams.set('fromPeriod', String(s.fromPeriod));
+      attParams.set('toPeriod', String(s.toPeriod));
+    } else if (s.periods) {
+      attParams.set('periods', String(s.periods).replace(/\s+/g, ''));
+    }
+    if (s.startTime) attParams.set('startTime', s.startTime);
+    if (s.endTime) attParams.set('endTime', s.endTime);
+    const attUrl = window.UniLayout.buildRouteUrl('attendance', `?${attParams.toString()}`);
     const attBtnHTML = isPast
       ? `<button type="button" class="btn btn-sm btn-light text-muted p-1 px-2 disabled" disabled title="Lịch đã qua — Đã khóa điểm danh"><i class="bi bi-lock-fill me-1"></i> Điểm danh</button>`
       : `<a href="${attUrl}" class="btn btn-sm btn-light text-primary p-1 px-2" title="Điểm danh QR"><i class="bi bi-qr-code-scan me-1"></i> Điểm danh</a>`;

@@ -1517,3 +1517,55 @@ body {
   pointer-events: none;
   opacity: 0.55;
 }
+
+/* ================= ATTENDANCE LAYOUT & OVERFLOW FIX ================= */
+.att-table-scroll-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#attendanceTable th,
+#attendanceTable td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+#attendanceTable .att-cell-btn {
+  width: 34px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+#attendanceTable .att-cell-btn:hover:not(:disabled) {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+#attendanceTable .att-cell-btn.is-absent {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+#attendanceTable .att-cell-btn.is-locked {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+#qrcode-display img,
+#qrcode-display canvas,
+#qrcode-zoom-display img,
+#qrcode-zoom-display canvas {
+  display: block;
+  margin: 0 auto;
+}
