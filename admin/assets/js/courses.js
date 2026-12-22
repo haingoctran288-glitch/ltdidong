@@ -14,6 +14,88 @@
   let editingCourseClassId = null;
   let currentDetailCourseClassId = null;
   let ccTempSelectedIds = new Set();
+  let ccConflictStudentsMap = {};
+
+  function hideConflictBanner() {
+    const banner = document.getElementById('ccConflictAlertBanner');
+    if (banner) banner.classList.add('d-none');
+  }
+
+  function getSelectedConflictedStudents() {
+    const list = [];
+    ccTempSelectedIds.forEach(sid => {
+      const conflictCode = ccConflictStudentsMap[sid] || ccConflictStudentsMap[String(sid)];
+      if (conflictCode) {
+        const st = activeStudentsCache.find(s => s.id === sid);
+        if (st) list.push({ ...st, conflictCode });
+      }
+    });
+    return list;
+  }
+
+  function buildConflictBannerHtml(conflicts, classCode, semester, subjectLabel, fallbackMsg) {
+    if (!conflicts || conflicts.length === 0) {
+      return `<div class="fw-bold text-dark mb-1">${fallbackMsg || 'Phát hiện sinh viên trùng môn học'}</div>
+        <div class="text-secondary">Bỏ chọn các sinh viên bị trùng khỏi lớp đang tạo/sửa hoặc chuyển lớp cho sinh viên ở màn hình quản lý lớp.</div>`;
+    }
+    const preview = conflicts.slice(0, 3).map(st => {
+      const cls = st.administrativeClassCode || 'Chưa xếp lớp';
+      return `<li class="mb-1"><strong>${st.code}</strong> - ${st.fullName} <span class="text-muted">(${cls})</span> → Đã có ở lớp <span class="badge bg-danger-subtle text-danger border border-danger-subtle">${st.conflictCode}</span></li>`;
+    }).join('');
+    const extra = conflicts.length > 3 ? `<div class="text-muted fst-italic mb-1">... và ${conflicts.length - 3} sinh viên khác.</div>` : '';
+    return `
+      <div class="fw-bold text-dark mb-1">
+        Không thể lưu lớp ${classCode || '(mới)'} (${semester}) — Môn ${subjectLabel}:
+      </div>
+      <ul class="ps-3 mb-1">${preview}</ul>
+      ${extra}
+      <div class="text-secondary mt-1">Bỏ chọn các sinh viên này khỏi lớp đang tạo/sửa hoặc chuyển lớp cho sinh viên ở màn hình quản lý lớp.</div>
+    `;
+  }
+
+  function buildConflictToastText(conflicts, classCode, semester, subjectLabel, fallbackMsg) {
+    if (!conflicts || conflicts.length === 0) return fallbackMsg || 'Sinh viên bị trùng môn học.';
+    const lines = conflicts.slice(0, 3).map(st => {
+      const cls = st.administrativeClassCode || 'Chưa xếp lớp';
+      return `• ${st.code} - ${st.fullName} (${cls}) → Đã có ở lớp ${st.conflictCode}`;
+    });
+    if (conflicts.length > 3) lines.push(`... và ${conflicts.length - 3} sinh viên khác.`);
+    return `Không thể lưu lớp ${classCode || '(mới)'} (${semester}) — Môn ${subjectLabel}:\n${lines.join('\n')}\nBỏ chọn các sinh viên này khỏi lớp hoặc chuyển lớp cho sinh viên.`;
+  }
+
+  function showConflictBanner(conflicts, classCode, semester, subjectLabel, fallbackMsg) {
+    const banner = document.getElementById('ccConflictAlertBanner');
+    const textEl = document.getElementById('ccConflictAlertText');
+    const removeBtn = document.getElementById('btnRemoveConflictedStudents');
+    if (textEl) {
+      textEl.innerHTML = buildConflictBannerHtml(conflicts, classCode, semester, subjectLabel, fallbackMsg);
+    }
+    if (removeBtn) {
+      removeBtn.classList.toggle('d-none', !conflicts || conflicts.length === 0);
+    }
+    if (banner) banner.classList.remove('d-none');
+  }
+
+  async function loadSubjectStudentConflicts(subjectId, excludeId = null, dropConflictedFromSelection = false) {
+    if (!subjectId) {
+      ccConflictStudentsMap = {};
+      renderChecklist();
+      return;
+    }
+    try {
+      const excludeParam = excludeId ? `&excludeCourseClassId=${excludeId}` : '';
+      const data = await apiJson(`/admin/course-classes/conflicts?subjectId=${subjectId}&semester=HK1-2026${excludeParam}`);
+      ccConflictStudentsMap = data || {};
+      if (dropConflictedFromSelection) {
+        Object.keys(ccConflictStudentsMap).forEach(sid => {
+          ccTempSelectedIds.delete(Number(sid));
+        });
+      }
+    } catch {
+      ccConflictStudentsMap = {};
+    }
+    renderChecklist();
+  }
 
   let currentSubjectPage = 1;
   let currentSubjectPageSize = 5;
@@ -258,47 +340,64 @@
   }
 
   function getFilteredChecklistStudents() {
-    const deptId = document.getElementById('ccDeptSelect')?.value || '';
+    const courseDeptId = document.getElementById('ccDeptSelect')?.value || '';
+    const studentDeptVal = document.getElementById('ccStudentDeptFilter')?.value || 'all';
     const query = (document.getElementById('ccStudentSearchInput')?.value || '').trim().toLowerCase();
     const classVal = document.getElementById('ccStudentClassFilter')?.value || 'all';
-    return activeStudentsCache.filter(st => {
-      const matchDept = !deptId || String(st.departmentId) === String(deptId);
-      const matchClass = classVal === 'all' || st.administrativeClassCode === classVal;
-      const matchSearch = !query ||
-        (st.fullName || '').toLowerCase().includes(query) ||
-        (st.code || '').toLowerCase().includes(query);
-      return matchDept && matchClass && matchSearch;
-    });
+
+    return activeStudentsCache
+      .filter(st => {
+        const matchDept = studentDeptVal === 'all' || String(st.departmentId) === String(studentDeptVal);
+        const matchClass = classVal === 'all' || st.administrativeClassCode === classVal;
+        const matchSearch = !query ||
+          (st.fullName || '').toLowerCase().includes(query) ||
+          (st.code || '').toLowerCase().includes(query);
+        return matchDept && matchClass && matchSearch;
+      })
+      .sort((a, b) => {
+        if (courseDeptId) {
+          const aSame = String(a.departmentId) === String(courseDeptId) ? 0 : 1;
+          const bSame = String(b.departmentId) === String(courseDeptId) ? 0 : 1;
+          if (aSame !== bSame) return aSame - bSame;
+        }
+        return String(a.code || '').localeCompare(String(b.code || ''));
+      });
   }
 
   function renderChecklist() {
     const listEl = document.getElementById('ccStudentChecklist');
     if (!listEl) return;
-    const deptId = document.getElementById('ccDeptSelect')?.value || '';
-    if (!deptId) {
-      listEl.innerHTML = '<div class="text-center py-4 text-muted small"><i class="bi bi-info-circle me-1"></i>Vui lòng chọn <strong>Khoa / Viện đào tạo</strong> để tải danh sách lớp và sinh viên.</div>';
-      updateSelectedBadge();
-      return;
-    }
     const students = getFilteredChecklistStudents();
     if (students.length === 0) {
-      listEl.innerHTML = '<div class="text-center py-4 text-muted small">Không có sinh viên đang hoạt động nào thuộc Khoa / bộ lọc này.</div>';
+      listEl.innerHTML = '<div class="text-center py-4 text-muted small">Không có sinh viên đang hoạt động nào phù hợp bộ lọc.</div>';
       updateSelectedBadge();
       return;
     }
     listEl.innerHTML = students.map(st => {
-      const checked = ccTempSelectedIds.has(st.id) ? 'checked' : '';
+      const isChecked = ccTempSelectedIds.has(st.id);
+      const checked = isChecked ? 'checked' : '';
       const clsLabel = st.administrativeClassCode || 'Chưa xếp lớp';
+      const deptLabel = st.departmentName || 'Chưa rõ khoa';
+      const conflictClass = ccConflictStudentsMap[st.id] || ccConflictStudentsMap[String(st.id)] || '';
+      const isLocked = Boolean(conflictClass) && !isChecked;
+      const disabledAttr = isLocked ? 'disabled' : '';
+      const rowCls = isLocked
+        ? 'd-flex align-items-center justify-content-between gap-2 px-3 py-2 border-bottom mb-0 bg-light opacity-75'
+        : 'd-flex align-items-center justify-content-between gap-2 px-3 py-2 border-bottom cursor-pointer mb-0';
+      const conflictBadge = conflictClass
+        ? `<span class="badge ${isChecked ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-warning-subtle text-danger border border-warning-subtle'} ms-1" style="font-size: 11px;">Trùng môn • Đã có ở ${conflictClass}</span>`
+        : '';
+
       return `
-        <label class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom cursor-pointer mb-0">
+        <label class="${rowCls}">
           <div class="d-flex align-items-center gap-2">
-            <input type="checkbox" class="form-check-input mt-0 cc-student-cb" value="${st.id}" ${checked}>
+            <input type="checkbox" class="form-check-input mt-0 cc-student-cb" value="${st.id}" ${checked} ${disabledAttr}>
             <div>
-              <div class="fw-semibold text-dark small">${st.fullName}</div>
+              <div class="fw-semibold text-dark small">${st.fullName}${conflictBadge}</div>
               <div class="text-muted" style="font-size: 11px;">MSSV: ${st.code}</div>
             </div>
           </div>
-          <span class="badge bg-light text-secondary border">${clsLabel}</span>
+          <span class="badge bg-light text-secondary border text-nowrap">${clsLabel} • ${deptLabel}</span>
         </label>
       `;
     }).join('');
@@ -314,18 +413,39 @@
     updateSelectedBadge();
   }
 
+  function refreshStudentClassFilterOptions(studentDeptVal = 'all') {
+    const classEl = document.getElementById('ccStudentClassFilter');
+    if (!classEl) return;
+    classEl.disabled = false;
+    const filteredClasses = studentDeptVal === 'all'
+      ? adminClassesCache
+      : adminClassesCache.filter(c => String(c.departmentId) === String(studentDeptVal));
+    classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
+      filteredClasses.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
+    classEl.value = 'all';
+  }
+
+  function populateCourseDropdownByDept(deptId = '', selectedSubjectId = '') {
+    const courseEl = document.getElementById('ccCourseInput');
+    if (!courseEl) return;
+    const list = deptId
+      ? subjectsCache.filter(sb => String(sb.departmentId) === String(deptId))
+      : subjectsCache;
+    courseEl.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
+      list.map(sb => `<option value="${sb.id}" data-dept-id="${sb.departmentId}">${sb.code} — ${sb.name}</option>`).join('');
+    if (selectedSubjectId && list.some(sb => String(sb.id) === String(selectedSubjectId))) {
+      courseEl.value = String(selectedSubjectId);
+    } else {
+      courseEl.value = '';
+    }
+  }
+
   function refreshCourseClassDepartmentControls(deptId, selectedLecturerId = '') {
     const teacherEl = document.getElementById('ccTeacherSelect');
-    const classEl = document.getElementById('ccStudentClassFilter');
     if (!deptId) {
       if (teacherEl) {
         teacherEl.disabled = true;
-        teacherEl.innerHTML = '<option value="" selected disabled>-- Vui lòng chọn Khoa trước --</option>';
-      }
-      if (classEl) {
-        classEl.disabled = true;
-        classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>';
-        classEl.value = 'all';
+        teacherEl.innerHTML = '<option value="" selected disabled>-- Vui lòng chọn Khoa / Môn trước --</option>';
       }
       return;
     }
@@ -336,14 +456,6 @@
       teacherEl.innerHTML = '<option value="" selected disabled>-- Chọn Giảng viên --</option>' +
         filteredLecturers.map(l => `<option value="${l.id}">${l.fullName} (${l.code})</option>`).join('');
       if (selectedLecturerId) teacherEl.value = String(selectedLecturerId);
-    }
-
-    if (classEl) {
-      classEl.disabled = false;
-      const filteredClasses = adminClassesCache.filter(c => String(c.departmentId) === String(deptId));
-      classEl.innerHTML = '<option value="all">Tất cả lớp hành chính</option>' +
-        filteredClasses.map(c => `<option value="${c.code}">${c.code}</option>`).join('');
-      classEl.value = 'all';
     }
   }
 
@@ -360,6 +472,7 @@
     document.querySelectorAll('#formCourseClass .is-invalid').forEach(el => el.classList.remove('is-invalid'));
     document.querySelectorAll('#formCourseClass .field-error-msg').forEach(el => el.classList.add('d-none'));
     document.getElementById('ccStudentChecklist')?.classList.remove('border-danger');
+    hideConflictBanner();
 
     if (deptEl) {
       deptEl.innerHTML = '<option value="" selected disabled>-- Chọn Khoa / Viện --</option>' +
@@ -369,6 +482,13 @@
       courseEl.innerHTML = '<option value="" selected disabled>-- Chọn Môn học --</option>' +
         subjectsCache.map(sb => `<option value="${sb.id}" data-dept-id="${sb.departmentId}">${sb.code} — ${sb.name}</option>`).join('');
     }
+    const studentDeptEl = document.getElementById('ccStudentDeptFilter');
+    if (studentDeptEl) {
+      studentDeptEl.innerHTML = '<option value="all">Tất cả khoa</option>' +
+        departmentsCache.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      studentDeptEl.value = 'all';
+    }
+    refreshStudentClassFilterOptions('all');
     if (searchEl) searchEl.value = '';
 
     if (cc) {
@@ -380,6 +500,9 @@
       refreshCourseClassDepartmentControls(cc.departmentId, cc.lecturerId);
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Thay Đổi';
       ccTempSelectedIds = new Set(cc.studentIds || []);
+      ccConflictStudentsMap = {};
+      renderChecklist();
+      loadSubjectStudentConflicts(cc.subjectId, cc.id, false);
     } else {
       editingCourseClassId = null;
       if (titleEl) titleEl.innerText = 'Tạo Lớp học phần mới';
@@ -389,9 +512,10 @@
       refreshCourseClassDepartmentControls('', '');
       if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle me-1"></i> Lưu Lớp học phần';
       ccTempSelectedIds = new Set();
+      ccConflictStudentsMap = {};
+      renderChecklist();
     }
 
-    renderChecklist();
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
 
@@ -547,6 +671,11 @@
         window.UniStore.showToast(editingSubjectId ? 'Đã cập nhật môn học!' : 'Đã thêm môn học mới!');
       } catch (err) {
         window.UniStore.showToast(err.message, 'danger');
+        window.UniStore.getSwalBootstrap().fire({
+          icon: 'error',
+          title: 'Không thể lưu lớp học phần',
+          text: err.message
+        });
       }
     });
 
@@ -561,25 +690,49 @@
         const deptEl = document.getElementById('ccDeptSelect');
         if (deptEl) deptEl.value = deptId;
         refreshCourseClassDepartmentControls(deptId, '');
-        renderChecklist();
       }
+      loadSubjectStudentConflicts(e.target.value, editingCourseClassId, true);
     });
 
     document.getElementById('ccDeptSelect')?.addEventListener('change', (e) => {
       e.target.classList.remove('is-invalid');
       document.getElementById('errorCcDept')?.classList.add('d-none');
-      refreshCourseClassDepartmentControls(e.target.value, '');
+      const deptId = e.target.value;
+      const currentSubjId = document.getElementById('ccCourseInput')?.value || '';
+      populateCourseDropdownByDept(deptId, currentSubjId);
+      refreshCourseClassDepartmentControls(deptId, '');
+      const updatedSubjId = document.getElementById('ccCourseInput')?.value || '';
+      if (updatedSubjId) {
+        loadSubjectStudentConflicts(updatedSubjId, editingCourseClassId, true);
+      } else {
+        ccConflictStudentsMap = {};
+        renderChecklist();
+      }
+    });
+
+    document.getElementById('ccStudentDeptFilter')?.addEventListener('change', (e) => {
+      refreshStudentClassFilterOptions(e.target.value || 'all');
       renderChecklist();
     });
 
     document.getElementById('ccStudentClassFilter')?.addEventListener('change', renderChecklist);
     document.getElementById('btnCcSelectAllFiltered')?.addEventListener('click', () => {
-      getFilteredChecklistStudents().forEach(s => ccTempSelectedIds.add(s.id));
+      getFilteredChecklistStudents().forEach(s => {
+        const hasConflict = Boolean(ccConflictStudentsMap[s.id] || ccConflictStudentsMap[String(s.id)]);
+        if (!hasConflict) ccTempSelectedIds.add(s.id);
+      });
       renderChecklist();
     });
     document.getElementById('btnCcClearAllFiltered')?.addEventListener('click', () => {
       getFilteredChecklistStudents().forEach(s => ccTempSelectedIds.delete(s.id));
       renderChecklist();
+    });
+    document.getElementById('btnRemoveConflictedStudents')?.addEventListener('click', () => {
+      const conflicts = getSelectedConflictedStudents();
+      conflicts.forEach(st => ccTempSelectedIds.delete(st.id));
+      hideConflictBanner();
+      renderChecklist();
+      window.UniStore.showToast(`Đã bỏ chọn ${conflicts.length} sinh viên bị trùng môn.`, 'info');
     });
 
     document.getElementById('formCourseClass')?.addEventListener('submit', async (e) => {
@@ -613,12 +766,23 @@
 
       if (hasErr) return;
 
+      const semester = 'HK1-2026';
+      const subjectLabel = courseEl.selectedOptions[0]?.textContent?.trim() || '';
+      const classCode = codeEl.value.trim().toUpperCase();
+      const selectedConflicts = getSelectedConflictedStudents();
+      if (selectedConflicts.length > 0) {
+        const toastMsg = buildConflictToastText(selectedConflicts, classCode, semester, subjectLabel);
+        showConflictBanner(selectedConflicts, classCode, semester, subjectLabel);
+        window.UniStore.showToast(toastMsg, 'warning', 9000);
+        return;
+      }
+
       const payload = {
-        code: codeEl.value.trim().toUpperCase(),
+        code: classCode,
         subjectId: Number(courseEl.value),
         departmentId: Number(deptEl.value),
         lecturerId: Number(teacherEl.value),
-        semester: 'HK1-2026',
+        semester,
         studentIds: Array.from(ccTempSelectedIds)
       };
 
@@ -628,11 +792,14 @@
         } else {
           await apiJson('/admin/course-classes', { method: 'POST', body: JSON.stringify(payload) });
         }
+        hideConflictBanner();
         await loadAllCoursesData();
         bootstrap.Modal.getInstance(document.getElementById('courseClassModal'))?.hide();
-        window.UniStore.showToast(editingCourseClassId ? 'Đã cập nhật lớp học phần!' : 'Đã tạo lớp học phần mới!');
+        window.UniStore.showToast(editingCourseClassId ? 'Đã cập nhật lớp học phần!' : 'Đã tạo lớp học phần mới!', 'success');
       } catch (err) {
-        window.UniStore.showToast(err.message, 'danger');
+        const errText = err.message || 'Không thể lưu lớp học phần.';
+        showConflictBanner(selectedConflicts, classCode, semester, subjectLabel, errText);
+        window.UniStore.showToast(errText, 'danger', 9000);
       }
     });
 

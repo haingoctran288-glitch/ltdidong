@@ -14,8 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -108,6 +110,29 @@ public class CourseClassService {
         return toResponse(cc);
     }
 
+    @Transactional(readOnly = true)
+    public Map<Long, String> getSubjectStudentConflicts(Long subjectId, String semester, Long excludeCourseClassId) {
+        if (subjectId == null) {
+            return Map.of();
+        }
+        String effectiveSemester = (semester != null && !semester.isBlank()) ? semester.trim() : "HK1-2026";
+        List<CourseClass> sameSubjectClasses = courseClassRepository
+                .findBySubjectIdAndSemesterIgnoreCaseOrderByIdAsc(subjectId, effectiveSemester);
+
+        Map<Long, String> conflicts = new LinkedHashMap<>();
+        for (CourseClass other : sameSubjectClasses) {
+            if (excludeCourseClassId != null && excludeCourseClassId.equals(other.getId())) {
+                continue;
+            }
+            if (other.getStudents() != null) {
+                for (Student st : other.getStudents()) {
+                    conflicts.putIfAbsent(st.getId(), other.getCode());
+                }
+            }
+        }
+        return conflicts;
+    }
+
     @Transactional
     public void deleteCourseClass(Long id) {
         CourseClass cc = courseClassRepository.findById(id)
@@ -131,6 +156,21 @@ public class CourseClassService {
         if (lecturer.getUser() == null || lecturer.getUser().getStatus() != UserStatus.active) {
             throw new AuthException(HttpStatus.BAD_REQUEST, "LECTURER_NOT_ACTIVE", "Giảng viên phụ trách phải đang hoạt động");
         }
+        if (subject.getDepartment() != null && !subject.getDepartment().getId().equals(dept.getId())) {
+            throw new AuthException(
+                    HttpStatus.BAD_REQUEST,
+                    "SUBJECT_DEPARTMENT_MISMATCH",
+                    "Khoa / Viện đào tạo của lớp học phần phải khớp với Khoa quản lý môn học ("
+                            + subject.getDepartment().getName() + ")"
+            );
+        }
+        if (lecturer.getDepartment() == null || !lecturer.getDepartment().getId().equals(dept.getId())) {
+            throw new AuthException(
+                    HttpStatus.BAD_REQUEST,
+                    "LECTURER_DEPARTMENT_MISMATCH",
+                    "Giảng viên phụ trách phải thuộc đúng Khoa / Viện quản lý môn học (" + dept.getName() + ")"
+            );
+        }
 
         Set<Student> enrolled = new LinkedHashSet<>();
         for (Long sid : req.getStudentIds()) {
@@ -142,10 +182,29 @@ public class CourseClassService {
             enrolled.add(st);
         }
 
+        String semester = req.getSemester() != null && !req.getSemester().isBlank()
+                ? req.getSemester().trim()
+                : "HK1-2026";
+
+        Map<Long, String> conflicts = getSubjectStudentConflicts(subject.getId(), semester, cc.getId());
+        for (Student st : enrolled) {
+            String conflictClassCode = conflicts.get(st.getId());
+            if (conflictClassCode != null) {
+                String mssv = st.getUser() != null ? st.getUser().getCode() : String.valueOf(st.getId());
+                String fullName = st.getUser() != null ? st.getUser().getFullName() : "";
+                throw new AuthException(
+                        HttpStatus.BAD_REQUEST,
+                        "DUPLICATE_SUBJECT_ENROLLMENT",
+                        "Không thể lưu: Sinh viên " + mssv + " (" + fullName + ") đã thuộc lớp "
+                                + conflictClassCode + " của môn " + subject.getCode()
+                );
+            }
+        }
+
         cc.setSubject(subject);
         cc.setDepartment(dept);
         cc.setLecturer(lecturer);
-        cc.setSemester(req.getSemester() != null && !req.getSemester().isBlank() ? req.getSemester().trim() : "HK1-2026");
+        cc.setSemester(semester);
         cc.setStatus("active");
         cc.setStudents(enrolled);
         cc.setUpdatedAt(Instant.now());

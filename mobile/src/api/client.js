@@ -1,11 +1,14 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 export const TOKEN_KEY = 'unistudent_mobile_token';
 export const USER_KEY = 'unistudent_mobile_user';
 
 export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || 'http://10.90.212.65:8080/api';
+  Platform.OS === 'web'
+    ? 'http://localhost:8080/api'
+    : (process.env.EXPO_PUBLIC_API_URL || 'http://10.180.5.6:8080/api');
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,

@@ -69,7 +69,8 @@ public class StudentPortalService {
                 String ts = (String) s.get("timeStatus");
                 if ("past".equals(ts) || "today_ended".equals(ts) || "ongoing".equals(ts)) {
                     classConducted++;
-                    if (!"absent".equals(s.get("attendanceStatus"))) {
+                    String attStatus = (String) s.get("attendanceStatus");
+                    if ("present".equalsIgnoreCase(attStatus) || "late".equalsIgnoreCase(attStatus)) {
                         classPresent++;
                     }
                 }
@@ -84,7 +85,10 @@ public class StudentPortalService {
             courseItem.put("lecturerName", cc.getLecturer() != null && cc.getLecturer().getUser() != null
                     ? cc.getLecturer().getUser().getFullName() : "Chưa phân công");
             courseItem.put("conductedCount", classConducted);
+            courseItem.put("completedSessions", classConducted);
+            courseItem.put("totalScheduledSessions", classSessions.size());
             courseItem.put("presentCount", classPresent);
+            courseItem.put("attendedSessions", classPresent);
             enrolledCourseSummaries.add(courseItem);
         }
 
@@ -256,7 +260,7 @@ public class StudentPortalService {
                 LocalDate start = sch.getStartDate();
                 LocalDate end = sch.getEndDate();
                 if (start != null && end != null && !end.isBefore(start)) {
-                    LocalDate limitEnd = start.plusDays(120);
+                    LocalDate limitEnd = start.plusDays(180);
                     LocalDate effectiveEnd = end.isAfter(limitEnd) ? limitEnd : end;
                     for (LocalDate d = start; !d.isAfter(effectiveEnd); d = d.plusDays(1)) {
                         int uniDow = d.getDayOfWeek().getValue() + 1;
@@ -286,12 +290,27 @@ public class StudentPortalService {
         for (AttendanceSession ps : persisted) {
             String key = cc.getId() + "_" + ps.getSessionDate() + "_" + ps.getFromPeriod() + "_" + ps.getToPeriod();
             Map<String, Object> entry = map.get(key);
-            if (entry != null) {
-                Optional<AttendanceRecord> rec = attendanceRecordRepository
-                        .findBySessionIdAndStudentId(ps.getId(), studentId);
-                rec.ifPresent(r -> entry.put("attendanceStatus", r.getStatus()));
-                entry.put("qrActive", Boolean.TRUE.equals(ps.getQrActive()) && "ongoing".equals(entry.get("timeStatus")));
+            if (entry == null) {
+                entry = buildSessionMap(
+                        cc, subjectName, lecturerName,
+                        ps.getSessionDate(),
+                        ps.getFromPeriod() != null ? ps.getFromPeriod() : 1,
+                        ps.getToPeriod() != null ? ps.getToPeriod() : 5,
+                        ps.getStartTime() != null ? ps.getStartTime() : LocalTime.of(7, 30),
+                        ps.getEndTime() != null ? ps.getEndTime() : LocalTime.of(11, 30),
+                        ps.getSchedule() != null && ps.getSchedule().getBuilding() != null ? ps.getSchedule().getBuilding() : "",
+                        ps.getSchedule() != null && ps.getSchedule().getRoom() != null ? ps.getSchedule().getRoom() : "—",
+                        Boolean.TRUE.equals(ps.getIsMakeup()) ? "makeup_class" : "regular_class",
+                        today, nowTime
+                );
+                map.put(key, entry);
             }
+            Optional<AttendanceRecord> rec = attendanceRecordRepository
+                    .findBySessionIdAndStudentId(ps.getId(), studentId);
+            if (rec.isPresent()) {
+                entry.put("attendanceStatus", rec.get().getStatus());
+            }
+            entry.put("qrActive", Boolean.TRUE.equals(ps.getQrActive()) && "ongoing".equals(entry.get("timeStatus")));
         }
 
         return new ArrayList<>(map.values());

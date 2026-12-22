@@ -45,3 +45,20 @@ export function getScheduleTimeLabel(timeStatus) {
       return { text: 'Sắp tới', color: '#D97706', bg: '#FEF3C7' };
   }
 }
+
+export function normalizeBuildingName(building) {
+  if (!building) return '';
+  const raw = String(building).trim();
+  if (/^Khu\s+[A-D]$/i.test(raw)) {
+    return 'Khu ' + raw.slice(-1).toUpperCase();
+  }
+  const map = {
+    'nhà a': 'Khu A',
+    'nhà b': 'Khu B',
+    'nhà c': 'Khu C',
+    'giảng đường d': 'Khu D',
+    'nhà d': 'Khu D',
+  };
+  return map[raw.toLowerCase()] || raw;
+}
+

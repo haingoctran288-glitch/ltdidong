@@ -15,11 +15,12 @@ import { Ionicons } from '@expo/vector-icons';
 import apiClient, { extractApiError } from '../api/client';
 import { COLORS, RADIUS, SHADOWS } from '../theme';
 
-export default function QrScanScreen() {
+export default function QrScanScreen({ route }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [manualToken, setManualToken] = useState('');
+  const sessionCtx = route?.params || null;
 
   async function submitCheckIn(token) {
     if (!token || submitting) return;
@@ -54,7 +55,11 @@ export default function QrScanScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Quét QR Điểm danh</Text>
-        <Text style={styles.headerSub}>Đưa camera hướng vào mã QR trên màn hình giảng viên</Text>
+        <Text style={styles.headerSub}>
+          {sessionCtx?.subjectName
+            ? `${sessionCtx.subjectName} (${sessionCtx.courseClassCode}) • Tiết ${sessionCtx.periods}`
+            : 'Đưa camera hướng vào mã QR trên màn hình giảng viên'}
+        </Text>
       </View>
 
       <View style={styles.content}>

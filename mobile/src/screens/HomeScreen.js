@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADIUS, SHADOWS } from '../theme';
-import { getInitials, getRoleLabel, getScheduleTimeLabel, getStatusLabel } from '../utils/format';
+import { getInitials, getRoleLabel, getScheduleTimeLabel, getStatusLabel, normalizeBuildingName } from '../utils/format';
 
 export default function HomeScreen({ navigation }) {
   const { user, refreshProfile } = useAuth();
@@ -177,7 +177,7 @@ export default function HomeScreen({ navigation }) {
               <View style={styles.scheduleMetaItem}>
                 <Ionicons name="location-outline" size={16} color={COLORS.primary} />
                 <Text style={styles.scheduleMetaText}>
-                  {featuredSession.building ? `${featuredSession.building} - ` : ''}Phòng {featuredSession.room}
+                  {featuredSession.building ? `${normalizeBuildingName(featuredSession.building)} - ` : ''}Phòng {featuredSession.room}
                 </Text>
               </View>
               <View style={styles.scheduleMetaItem}>

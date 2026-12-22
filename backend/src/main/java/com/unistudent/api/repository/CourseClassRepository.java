@@ -14,6 +14,9 @@ public interface CourseClassRepository extends JpaRepository<CourseClass, Long> 
     @EntityGraph(attributePaths = {"subject", "department", "lecturer", "lecturer.user", "students", "students.user", "students.administrativeClass", "students.department"})
     Optional<CourseClass> findWithDetailsById(Long id);
 
+    @EntityGraph(attributePaths = {"subject", "students", "students.user"})
+    List<CourseClass> findBySubjectIdAndSemesterIgnoreCaseOrderByIdAsc(Long subjectId, String semester);
+
     boolean existsByCodeIgnoreCase(String code);
     boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
     long countBySubjectId(Long subjectId);

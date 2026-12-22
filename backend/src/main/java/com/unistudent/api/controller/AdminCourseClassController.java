@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/course-classes")
@@ -24,6 +25,17 @@ public class AdminCourseClassController {
     @GetMapping
     public ResponseEntity<List<CourseClassResponse>> list() {
         return ResponseEntity.ok(courseClassService.getAllCourseClasses());
+    }
+
+    @GetMapping("/conflicts")
+    public ResponseEntity<Map<Long, String>> getConflicts(
+            @RequestParam Long subjectId,
+            @RequestParam(defaultValue = "HK1-2026") String semester,
+            @RequestParam(required = false) Long excludeCourseClassId
+    ) {
+        return ResponseEntity.ok(
+                courseClassService.getSubjectStudentConflicts(subjectId, semester, excludeCourseClassId)
+        );
     }
 
     @GetMapping("/{id}")

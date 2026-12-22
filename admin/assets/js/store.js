@@ -1035,23 +1035,48 @@
     });
   }
 
-  function showToast(message) {
+  function showToast(message, type = 'success', durationMs) {
     const toastContainer = document.getElementById('toast-container');
     if (!toastContainer) return;
+
+    const normalized = String(type || 'success').toLowerCase();
+    let iconCls = 'bi-check-circle-fill text-success';
+    let borderCls = '';
+    let timeout = typeof durationMs === 'number' ? durationMs : 4000;
+
+    if (normalized === 'danger' || normalized === 'error') {
+      iconCls = 'bi-exclamation-octagon-fill text-danger';
+      borderCls = 'border-start border-danger border-4';
+      timeout = typeof durationMs === 'number' ? durationMs : 8500;
+    } else if (normalized === 'warning') {
+      iconCls = 'bi-exclamation-triangle-fill text-warning';
+      borderCls = 'border-start border-warning border-4';
+      timeout = typeof durationMs === 'number' ? durationMs : 7500;
+    } else if (normalized === 'info') {
+      iconCls = 'bi-info-circle-fill text-info';
+      borderCls = 'border-start border-info border-4';
+      timeout = typeof durationMs === 'number' ? durationMs : 5000;
+    }
+
     const toastEl = document.createElement('div');
-    toastEl.className = 'toast align-items-center text-white bg-dark border-0 show shadow-lg';
+    toastEl.className = `toast align-items-center text-white bg-dark border-0 show shadow-lg ${borderCls}`;
     toastEl.role = 'alert';
     toastEl.innerHTML = `
       <div class="d-flex">
-        <div class="toast-body d-flex align-items-center gap-2">
-          <i class="bi bi-check-circle-fill text-success fs-5"></i>
-          <span>${message}</span>
+        <div class="toast-body d-flex align-items-start gap-2">
+          <i class="bi ${iconCls} fs-5 flex-shrink-0"></i>
+          <div style="white-space: pre-line;">${message}</div>
         </div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto flex-shrink-0" aria-label="Đóng"></button>
       </div>
     `;
+    toastEl.querySelector('.btn-close')?.addEventListener('click', () => toastEl.remove());
     toastContainer.appendChild(toastEl);
-    setTimeout(() => toastEl.remove(), 4000);
+    if (timeout > 0) {
+      setTimeout(() => {
+        if (toastEl.isConnected) toastEl.remove();
+      }, timeout);
+    }
   }
 
   const MOCK_INFRA = {

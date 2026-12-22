@@ -212,17 +212,40 @@
                 <span class="badge bg-primary text-white rounded-pill px-3 py-1" id="ccSelectedCountBadge">Đã chọn: 0 sinh viên</span>
               </div>
 
-              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
-                <input type="text" id="ccStudentSearchInput" class="form-control form-control-sm flex-grow-1" placeholder="Tìm theo tên hoặc MSSV..." style="min-width: 170px;">
-                <select id="ccStudentClassFilter" class="form-select form-select-sm" style="width: 215px;">
-                  <option value="all">Tất cả lớp hành chính</option>
-                </select>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="btnCcSelectAllFiltered">Chọn tất cả</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCcClearAllFiltered">Bỏ chọn</button>
+              <div class="row g-2 mb-2">
+                <div class="col-12">
+                  <input type="text" id="ccStudentSearchInput" class="form-control form-control-sm" placeholder="Tìm sinh viên theo tên hoặc MSSV (hỗ trợ đa khoa / học ghép)...">
+                </div>
+                <div class="col-sm-6 col-md-5">
+                  <select id="ccStudentDeptFilter" class="form-select form-select-sm">
+                    <option value="all">Tất cả khoa</option>
+                  </select>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                  <select id="ccStudentClassFilter" class="form-select form-select-sm">
+                    <option value="all">Tất cả lớp hành chính</option>
+                  </select>
+                </div>
+                <div class="col-md-3 d-flex gap-1 justify-content-md-end">
+                  <button type="button" class="btn btn-sm btn-outline-primary flex-fill text-nowrap" id="btnCcSelectAllFiltered">Chọn tất cả</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary flex-fill text-nowrap" id="btnCcClearAllFiltered">Bỏ chọn</button>
+                </div>
               </div>
 
               <div id="ccStudentChecklist" class="bg-white border rounded-3 p-2" style="max-height: 240px; overflow-y: auto;"></div>
               <div class="field-error-msg d-none mt-2" id="errorCcStudents"><i class="bi bi-exclamation-circle-fill"></i> Vui lòng chọn ít nhất 1 sinh viên vào lớp học phần</div>
+            </div>
+
+            <div class="alert alert-warning border-warning-subtle rounded-3 mt-3 mb-0 d-none" id="ccConflictAlertBanner" role="alert">
+              <div class="d-flex align-items-start gap-2">
+                <i class="bi bi-exclamation-triangle-fill text-warning fs-5 mt-1 flex-shrink-0"></i>
+                <div class="flex-grow-1 small" id="ccConflictAlertText"></div>
+              </div>
+              <div class="d-flex justify-content-end gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-warning fw-semibold text-dark" id="btnRemoveConflictedStudents">
+                  <i class="bi bi-person-dash me-1"></i> Bỏ chọn SV bị trùng
+                </button>
+              </div>
             </div>
           </div>
           <div class="modal-footer border-top py-3 px-4 bg-light">
@@ -310,8 +333,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script src="../assets/js/store.js?v=20261210b"></script>
-  <script src="../assets/js/layout.js?v=20261210b"></script>
-  <script src="../assets/js/courses.js?v=20261215b"></script>
+  <script src="../assets/js/store.js?v=20261222b"></script>
+  <script src="../assets/js/layout.js?v=20261222b"></script>
+  <script src="../assets/js/courses.js?v=20261222c"></script>
 </body>
 </html>
