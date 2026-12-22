@@ -517,18 +517,35 @@
     });
   }
 
+  function isSessionEnded(session) {
+    if (!session) return false;
+    return session.timeStatus === 'past' || session.timeStatus === 'today_ended';
+  }
+
+  function isStudentPresentInSession(session, studentId) {
+    if (!session || !session.records) return false;
+    const st = session.records[studentId];
+    return st === 'present' || st === 'late';
+  }
+
+  function isStudentAbsentInSession(session, studentId) {
+    if (!session) return false;
+    const rec = session.records ? session.records[studentId] : null;
+    if (rec === 'absent') return true;
+    return isSessionEnded(session) && !isStudentPresentInSession(session, studentId);
+  }
+
   function computeStudentSummary(cc, studentId) {
-    let conducted = 0;
+    let present = 0;
     let absent = 0;
     (cc.sessions || []).forEach(s => {
-      if (isSessionConducted(s)) {
-        conducted++;
-        if (s.records && s.records[studentId] === 'absent') {
-          absent++;
-        }
+      if (isStudentPresentInSession(s, studentId)) {
+        present++;
+      } else if (isStudentAbsentInSession(s, studentId)) {
+        absent++;
       }
     });
-    return { conducted, absent };
+    return { present, absent };
   }
 
   function renderAttendanceStatsBadge() {
@@ -553,11 +570,10 @@
       badge.textContent = `${formatShortDate(session.sessionDate)} · T${session.fromPeriod}–${session.toPeriod} • Chưa diễn ra`;
       return;
     }
-    let absentCount = 0;
+    let presentCount = 0;
     (cc.students || []).forEach(st => {
-      if (session.records && session.records[st.id] === 'absent') absentCount++;
+      if (isStudentPresentInSession(session, st.id)) presentCount++;
     });
-    const presentCount = Math.max(0, total - absentCount);
     badge.textContent = `${formatShortDate(session.sessionDate)} · T${session.fromPeriod}–${session.toPeriod} • Có mặt: ${presentCount}/${total}`;
   }
 
@@ -565,8 +581,13 @@
     if (!isSessionConducted(session)) {
       return '<button type="button" class="att-cell-btn is-locked" disabled title="Buổi học chưa diễn ra">—</button>';
     }
-    const isAbsent = session.records && session.records[studentId] === 'absent';
-    return `<button type="button" class="att-cell-btn ${isAbsent ? 'is-absent' : ''}" data-att-toggle="1" data-session-key="${escapeHtml(session.sessionKey)}" data-student-id="${studentId}" title="${isAbsent ? 'Vắng mặt (bấm để đổi sang Có mặt)' : 'Có mặt (bấm để đánh dấu Vắng)'}">${isAbsent ? 'X' : ''}</button>`;
+    if (isStudentPresentInSession(session, studentId)) {
+      return `<button type="button" class="att-cell-btn is-present" data-att-toggle="1" data-session-key="${escapeHtml(session.sessionKey)}" data-student-id="${studentId}" title="Đã điểm danh có mặt (bấm để đổi sang Vắng)"><i class="bi bi-check-lg"></i></button>`;
+    }
+    if (isStudentAbsentInSession(session, studentId)) {
+      return `<button type="button" class="att-cell-btn is-absent" data-att-toggle="1" data-session-key="${escapeHtml(session.sessionKey)}" data-student-id="${studentId}" title="Vắng mặt (bấm để đổi sang Có mặt)">X</button>`;
+    }
+    return `<button type="button" class="att-cell-btn" data-att-toggle="1" data-session-key="${escapeHtml(session.sessionKey)}" data-student-id="${studentId}" title="Chưa điểm danh (bấm để đánh dấu Có mặt)"></button>`;
   }
 
   function renderTable() {
@@ -636,7 +657,7 @@
             <td><span class="badge bg-light text-dark border rounded-pill px-2 py-1">${escapeHtml(st.administrativeClassCode || 'Chưa xếp lớp')}</span></td>
             ${cells}
             <td class="text-center fw-bold">
-              <span class="text-success">${sum.conducted}</span>
+              <span class="text-success">${sum.present}</span>
               <span class="text-muted mx-1">/</span>
               <span class="${sum.absent > 0 ? 'text-danger' : 'text-secondary'}">${sum.absent}</span>
             </td>
@@ -667,8 +688,7 @@
       return;
     }
 
-    const currentlyAbsent = session.records && session.records[studentId] === 'absent';
-    const nextStatus = currentlyAbsent ? 'present' : 'absent';
+    const nextStatus = isStudentPresentInSession(session, studentId) ? 'absent' : 'present';
 
     btn.disabled = true;
     try {

@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import apiClient from '../api/client';
+import apiClient, { resolveApiUrl, subscribeReconnect } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADIUS, SHADOWS } from '../theme';
 import { getInitials, getRoleLabel, getScheduleTimeLabel, getStatusLabel, normalizeBuildingName } from '../utils/format';
@@ -32,10 +32,14 @@ export default function HomeScreen({ navigation }) {
 
   useEffect(() => {
     loadDashboard();
+    return subscribeReconnect(() => {
+      loadDashboard();
+    });
   }, [loadDashboard]);
 
   async function onRefresh() {
     setRefreshing(true);
+    await resolveApiUrl(true);
     await Promise.all([refreshProfile().catch(() => {}), loadDashboard()]);
     setRefreshing(false);
   }

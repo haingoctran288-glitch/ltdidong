@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import apiClient from '../api/client';
+import apiClient, { resolveApiUrl, subscribeReconnect } from '../api/client';
 import { COLORS, RADIUS, SHADOWS } from '../theme';
 import { getScheduleTimeLabel, normalizeBuildingName } from '../utils/format';
 
@@ -131,10 +131,14 @@ export default function ScheduleScreen({ route, navigation }) {
 
   useEffect(() => {
     loadData();
+    return subscribeReconnect(() => {
+      loadData();
+    });
   }, [loadData]);
 
   async function onRefresh() {
     setRefreshing(true);
+    await resolveApiUrl(true);
     await loadData();
     setRefreshing(false);
   }

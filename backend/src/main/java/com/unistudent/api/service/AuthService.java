@@ -113,7 +113,15 @@ public class AuthService {
             throw new AuthException(
                     HttpStatus.CONFLICT,
                     "DUPLICATE_EMAIL",
-                    "Email sinh viên này đã được sử dụng"
+                    "Email này đã được sử dụng"
+            );
+        }
+
+        if (userRepository.existsByPhone(phone)) {
+            throw new AuthException(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_PHONE",
+                    "Số điện thoại này đã được đăng ký"
             );
         }
 

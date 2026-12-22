@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -41,6 +40,7 @@ export default function RegisterScreen({ navigation }) {
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [submittedSummary, setSubmittedSummary] = useState(null);
 
   useEffect(() => {
     loadDepartments();
@@ -100,27 +100,92 @@ export default function RegisterScreen({ navigation }) {
 
     setSubmitting(true);
     try {
+      const normalizedCode = code.trim().toUpperCase();
+      const normalizedEmail = email.trim().toLowerCase();
+      const normalizedName = fullName.trim();
+
       await register({
-        fullName: fullName.trim(),
-        code: code.trim().toUpperCase(),
+        fullName: normalizedName,
+        code: normalizedCode,
         phone: phone.trim(),
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         departmentId,
         administrativeClassId: administrativeClassId || null,
         password,
         confirmPassword,
       });
 
-      Alert.alert(
-        'Đăng ký thành công',
-        'Đăng ký thành công! Tài khoản đang ở trạng thái Chờ duyệt, vui lòng đợi Quản trị viên phê duyệt để đăng nhập.',
-        [{ text: 'Về trang Đăng nhập', onPress: () => navigation.navigate('Login') }]
-      );
+      setSubmittedSummary({
+        fullName: normalizedName,
+        code: normalizedCode,
+        email: normalizedEmail,
+        departmentName: selectedDept ? selectedDept.name : '—',
+        classLabel: selectedClass ? `${selectedClass.code} — ${selectedClass.name}` : 'Chưa xếp lớp / Chọn sau',
+      });
     } catch (err) {
       setErrorMsg(extractApiError(err, 'Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.'));
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (submittedSummary) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView contentContainerStyle={styles.successScrollContent}>
+          <View style={styles.successCard}>
+            <View style={styles.successIconWrap}>
+              <Ionicons name="checkmark-circle" size={44} color={COLORS.success} />
+            </View>
+
+            <View style={styles.pendingPill}>
+              <Ionicons name="time-outline" size={14} color={COLORS.warning} />
+              <Text style={styles.pendingPillText}>Đang chờ Ban Quản trị phê duyệt</Text>
+            </View>
+
+            <Text style={styles.successTitle}>Đã gửi yêu cầu đăng ký tài khoản</Text>
+            <Text style={styles.successMessage}>
+              Yêu cầu của bạn đã được gửi đến hệ thống và đang chờ Ban Quản trị phê duyệt. Thời gian xét duyệt dự kiến từ{' '}
+              <Text style={{ fontWeight: '700', color: COLORS.text }}>
+                2–3 ngày làm việc (không tính Thứ 7 và Chủ Nhật)
+              </Text>
+              .
+            </Text>
+
+            <View style={styles.summaryBox}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Họ và tên</Text>
+                <Text style={styles.summaryValue}>{submittedSummary.fullName}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>MSSV</Text>
+                <Text style={styles.summaryValue}>{submittedSummary.code}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Email</Text>
+                <Text style={styles.summaryValue}>{submittedSummary.email}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Khoa / Viện</Text>
+                <Text style={styles.summaryValue}>{submittedSummary.departmentName}</Text>
+              </View>
+              <View style={[styles.summaryRow, { borderBottomWidth: 0 }]}>
+                <Text style={styles.summaryLabel}>Lớp hành chính</Text>
+                <Text style={styles.summaryValue}>{submittedSummary.classLabel}</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.primaryBtn, { width: '100%' }]}
+              onPress={() => navigation.navigate('Login')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryBtnText}>Quay lại Đăng nhập</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -472,5 +537,86 @@ const styles = StyleSheet.create({
   loginLinkText: {
     fontSize: 14,
     color: COLORS.textSecondary,
+  },
+  successScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 20,
+  },
+  successCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    ...SHADOWS.card,
+  },
+  successIconWrap: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: COLORS.successSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  pendingPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.warningSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    marginBottom: 12,
+  },
+  pendingPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.warning,
+  },
+  successTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: COLORS.text,
+    textAlign: 'center',
+  },
+  successMessage: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  summaryBox: {
+    width: '100%',
+    backgroundColor: COLORS.backgroundAlt,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    marginBottom: 18,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  summaryLabel: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  summaryValue: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: '700',
+    textAlign: 'right',
   },
 });

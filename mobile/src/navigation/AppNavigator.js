@@ -6,6 +6,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../context/AuthContext';
+import ConnectionBanner from '../components/ConnectionBanner';
 import { COLORS, SHADOWS } from '../theme';
 
 import LoginScreen from '../screens/LoginScreen';
@@ -95,9 +96,12 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer>
-      {isAuthenticated ? <MainTabs /> : <AuthStack />}
-    </NavigationContainer>
+    <View style={{ flex: 1 }}>
+      <ConnectionBanner />
+      <NavigationContainer>
+        {isAuthenticated ? <MainTabs /> : <AuthStack />}
+      </NavigationContainer>
+    </View>
   );
 }
 

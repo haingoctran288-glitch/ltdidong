@@ -347,13 +347,22 @@
             tchBadge.innerText = data.pendingLecturers;
             tchBadge.classList.toggle('d-none', data.pendingLecturers === 0);
           }
+          const lfBadgeEl = document.getElementById('lostFoundSidebarBadge');
+          if (lfBadgeEl && typeof data.pendingLostFound === 'number') {
+            lfBadgeEl.innerText = `${data.pendingLostFound} mới`;
+            lfBadgeEl.classList.toggle('d-none', data.pendingLostFound === 0);
+          }
+          const mkBadgeEl = document.getElementById('marketSidebarBadge');
+          if (mkBadgeEl && typeof data.pendingMarket === 'number') {
+            mkBadgeEl.innerText = data.pendingMarket > 0 ? `${data.pendingMarket} mới` : `${data.totalMarket ?? 0} tin`;
+          }
         })
         .catch(() => {});
     }
     const lfBadge = document.getElementById('lostFoundSidebarBadge');
-    if (lfBadge) lfBadge.innerText = `${pendingLost} mới`;
+    if (lfBadge && !getToken()) lfBadge.innerText = `${pendingLost} mới`;
     const mkBadge = document.getElementById('marketSidebarBadge');
-    if (mkBadge) mkBadge.innerText = `${totalMarket} tin`;
+    if (mkBadge && !getToken()) mkBadge.innerText = `${totalMarket} tin`;
   }
 
   function renderNotifications() {

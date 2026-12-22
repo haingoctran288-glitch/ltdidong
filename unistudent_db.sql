@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 22, 2026 lúc 07:51 AM
+-- Thời gian đã tạo: Th12 22, 2026 lúc 01:02 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.2.12
 
@@ -100,7 +100,12 @@ INSERT INTO `attendance_records` (`id`, `session_id`, `student_id`, `status`, `c
 (5, 1, 8, 'present', 'MANUAL', '2026-12-10 18:55:43', NULL),
 (6, 2, 1, 'present', 'QR', '2026-12-10 18:55:43', NULL),
 (7, 2, 2, 'present', 'QR', '2026-12-10 18:55:43', NULL),
-(8, 4, 1, 'present', 'MANUAL', '2026-12-15 18:33:51', NULL);
+(8, 4, 1, 'present', 'MANUAL', '2026-12-15 18:33:51', NULL),
+(10, 6, 1, 'present', 'QR', '2026-12-22 15:02:16', NULL),
+(11, 7, 1, 'present', 'QR', '2026-12-22 15:03:02', NULL),
+(12, 8, 194, 'present', 'QR', '2026-12-22 17:24:01', NULL),
+(13, 8, 195, 'present', 'QR', '2026-12-22 17:25:13', NULL),
+(14, 8, 197, 'present', 'MANUAL', '2026-12-22 17:27:40', NULL);
 
 -- --------------------------------------------------------
 
@@ -133,7 +138,10 @@ INSERT INTO `attendance_sessions` (`id`, `course_class_id`, `schedule_id`, `sess
 (1, 1, 1, '2026-12-03', 1, 5, '07:30:00', '11:30:00', 0, 'QR-PAST-001', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (2, 1, 1, '2026-12-10', 1, 5, '07:30:00', '11:30:00', 0, 'QR-TODAY-CA1', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (3, 1, 2, '2026-12-10', 6, 10, '12:30:00', '16:30:00', 0, 'QR-TODAY-CA2', 0, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(4, 1, 2, '2026-12-15', 6, 10, '12:30:00', '16:30:00', 0, NULL, 0, NULL, '2026-12-15 04:33:51', '2026-12-15 04:33:51');
+(4, 1, 2, '2026-12-15', 6, 10, '12:30:00', '16:30:00', 0, NULL, 0, NULL, '2026-12-15 04:33:51', '2026-12-15 04:33:51'),
+(6, 1, 2, '2026-12-22', 6, 10, '12:30:00', '16:30:00', 0, 'UNI-CNTT-11-2026-12-22-394EED03', 0, '2026-12-22 15:02:25', '2026-12-22 01:02:05', '2026-12-22 01:02:19'),
+(7, 15, 11, '2026-12-22', 6, 10, '12:30:00', '16:30:00', 0, 'UNI-TEST-003-2026-12-22-F7026D79', 0, '2026-12-22 15:03:26', '2026-12-22 01:03:01', '2026-12-22 01:03:20'),
+(8, 9, 12, '2026-12-22', 10, 15, '15:45:00', '21:15:00', 0, 'UNI-KTTC-101-2026-12-22-768BF728', 1, '2026-12-22 17:27:42', '2026-12-22 03:24:00', '2026-12-22 03:27:32');
 
 -- --------------------------------------------------------
 
@@ -353,6 +361,38 @@ INSERT INTO `lecturers` (`id`, `user_id`, `department_id`, `position`) VALUES
 -- --------------------------------------------------------
 
 --
+-- Cấu trúc bảng cho bảng `lost_found_claims`
+--
+
+CREATE TABLE `lost_found_claims` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `post_id` bigint(20) UNSIGNED NOT NULL,
+  `claimant_student_id` bigint(20) UNSIGNED NOT NULL,
+  `verification_note` text NOT NULL,
+  `contact_phone` varchar(20) NOT NULL,
+  `status` enum('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+  `verify_code` varchar(10) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `resolved_at` timestamp NULL DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Cấu trúc bảng cho bảng `lost_found_claim_messages`
+--
+
+CREATE TABLE `lost_found_claim_messages` (
+  `id` bigint(20) UNSIGNED NOT NULL,
+  `claim_id` bigint(20) UNSIGNED NOT NULL,
+  `sender_user_id` bigint(20) UNSIGNED NOT NULL,
+  `message` text NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Cấu trúc bảng cho bảng `lost_found_posts`
 --
 
@@ -365,8 +405,16 @@ CREATE TABLE `lost_found_posts` (
   `item_category` varchar(80) DEFAULT NULL,
   `event_time_text` varchar(80) DEFAULT NULL,
   `description` text NOT NULL,
+  `contact_phone` varchar(20) DEFAULT NULL,
   `image_url` varchar(500) DEFAULT NULL,
-  `moderation_status` enum('pending','approved','returned') NOT NULL DEFAULT 'pending',
+  `handover_mode` enum('SELF_HOLD','OFFICE_HOLD') NOT NULL DEFAULT 'SELF_HOLD',
+  `dispute_status` enum('NONE','OPEN','RESOLVED') NOT NULL DEFAULT 'NONE',
+  `dispute_reason` text DEFAULT NULL,
+  `dispute_reported_by_user_id` bigint(20) DEFAULT NULL,
+  `dispute_resolution_note` text DEFAULT NULL,
+  `moderation_status` enum('pending','approved','returned','hidden') NOT NULL DEFAULT 'pending',
+  `claimed_by_student_id` bigint(20) UNSIGNED DEFAULT NULL,
+  `returned_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -375,13 +423,14 @@ CREATE TABLE `lost_found_posts` (
 -- Đang đổ dữ liệu cho bảng `lost_found_posts`
 --
 
-INSERT INTO `lost_found_posts` (`id`, `author_user_id`, `post_type`, `title`, `area`, `item_category`, `event_time_text`, `description`, `image_url`, `moderation_status`, `created_at`, `updated_at`) VALUES
-(1, 36, 'lost', 'Ví da màu nâu có thẻ sinh viên', 'Căng-tin', 'Ví / Thẻ SV', 'Hôm nay, 10:15', 'Trong ví có CCCD, thẻ sinh viên và một số giấy tờ xe. Ai nhặt được xin liên hệ hoặc gửi về phòng Công tác Sinh viên.', 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(2, 37, 'found', 'Cục sạc Laptop Asus Type-C', 'Thư viện', 'Điện thoại / Laptop', 'Hôm qua, 16:30', 'Nhặt được cục sạc Asus Type-C 65W ở dãy bàn gần cửa sổ tầng 3. Đã gửi lại ở quầy thủ thư thư viện.', 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(3, 39, 'lost', 'Chùm chìa khóa xe máy có móc gấu bông', 'Bãi xe', 'Chìa khóa / Xe', '2 ngày trước', 'Chùm có 3 chìa khóa Honda và 1 thẻ từ thang máy màu xanh dương, gắn móc khóa gấu bông nhỏ màu nâu.', 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(4, 40, 'found', 'Tai nghe Bluetooth AirPods Pro trắng', 'Nhà B', 'Điện thoại / Laptop', '3 ngày trước', 'Nhặt được hộp sạc AirPods Pro màu trắng ở bàn đầu dãy bên trái sau ca học sáng, đã bàn giao văn phòng khoa.', 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&auto=format&fit=crop&q=80', 'returned', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(5, 41, 'lost', 'Bình giữ nhiệt Lock&Lock màu xanh navy', 'Nhà B', 'Đồ cá nhân khác', 'Hôm qua, 11:45', 'Để quên bình nước Lock&Lock 500ml dưới ngăn bàn dãy giữa sau giờ Thực hành lập trình.', 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(6, 43, 'lost', 'Thẻ sinh viên & Áo khoác dù xanh đen', 'Bãi xe', 'Đồ cá nhân khác', '4 ngày trước', 'Làm rơi khi lấy xe ra về chiều tuần trước. Đã liên hệ bảo vệ cổng B và nhận lại đầy đủ đồ.', 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&auto=format&fit=crop&q=80', 'returned', '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+INSERT INTO `lost_found_posts` (`id`, `author_user_id`, `post_type`, `title`, `area`, `item_category`, `event_time_text`, `description`, `contact_phone`, `image_url`, `handover_mode`, `dispute_status`, `dispute_reason`, `dispute_reported_by_user_id`, `dispute_resolution_note`, `moderation_status`, `claimed_by_student_id`, `returned_at`, `created_at`, `updated_at`) VALUES
+(1, 36, 'lost', 'Ví da màu nâu có thẻ sinh viên', 'Căng-tin', 'Ví / Thẻ SV', 'Hôm nay, 10:15', 'Trong ví có CCCD, thẻ sinh viên và một số giấy tờ xe. Ai nhặt được xin liên hệ hoặc gửi về phòng Công tác Sinh viên.', NULL, 'https://images.unsplash.com/photo-1627123424574-724758594e93?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'pending', NULL, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(2, 37, 'found', 'Cục sạc Laptop Asus Type-C', 'Thư viện', 'Điện thoại / Laptop', 'Hôm qua, 16:30', 'Nhặt được cục sạc Asus Type-C 65W ở dãy bàn gần cửa sổ tầng 3. Đã gửi lại ở quầy thủ thư thư viện.', NULL, 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'approved', NULL, NULL, '2026-12-10 11:55:43', '2026-12-22 11:43:25'),
+(3, 39, 'lost', 'Chùm chìa khóa xe máy có móc gấu bông', 'Bãi xe', 'Chìa khóa / Xe', '2 ngày trước', 'Chùm có 3 chìa khóa Honda và 1 thẻ từ thang máy màu xanh dương, gắn móc khóa gấu bông nhỏ màu nâu.', NULL, 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'pending', NULL, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(4, 40, 'found', 'Tai nghe Bluetooth AirPods Pro trắng', 'Nhà B', 'Điện thoại / Laptop', '3 ngày trước', 'Nhặt được hộp sạc AirPods Pro màu trắng ở bàn đầu dãy bên trái sau ca học sáng, đã bàn giao văn phòng khoa.', NULL, 'https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'returned', NULL, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(5, 41, 'lost', 'Bình giữ nhiệt Lock&Lock màu xanh navy', 'Nhà B', 'Đồ cá nhân khác', 'Hôm qua, 11:45', 'Để quên bình nước Lock&Lock 500ml dưới ngăn bàn dãy giữa sau giờ Thực hành lập trình.', NULL, 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'approved', NULL, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(6, 43, 'lost', 'Thẻ sinh viên & Áo khoác dù xanh đen', 'Bãi xe', 'Đồ cá nhân khác', '4 ngày trước', 'Làm rơi khi lấy xe ra về chiều tuần trước. Đã liên hệ bảo vệ cổng B và nhận lại đầy đủ đồ.', NULL, 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500&auto=format&fit=crop&q=80', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'returned', NULL, NULL, '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(9, 231, 'lost', 'hello', 'Khu A', NULL, NULL, 'đẹp', '0928 818 211', '/uploads/e104a170-868c-49ec-bda8-0235cafb5721.jpg', 'SELF_HOLD', 'NONE', NULL, NULL, NULL, 'approved', NULL, NULL, '2026-12-22 05:01:09', '2026-12-22 05:01:31');
 
 -- --------------------------------------------------------
 
@@ -396,9 +445,11 @@ CREATE TABLE `market_posts` (
   `category` varchar(80) NOT NULL,
   `price_vnd` int(10) UNSIGNED NOT NULL DEFAULT 0,
   `price_label` varchar(60) DEFAULT NULL,
+  `item_condition` varchar(60) DEFAULT NULL,
   `description` text NOT NULL,
+  `contact_phone` varchar(20) DEFAULT NULL,
   `image_url` varchar(500) DEFAULT NULL,
-  `moderation_status` enum('pending','approved') NOT NULL DEFAULT 'pending',
+  `moderation_status` enum('pending','approved','sold') NOT NULL DEFAULT 'pending',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -407,13 +458,13 @@ CREATE TABLE `market_posts` (
 -- Đang đổ dữ liệu cho bảng `market_posts`
 --
 
-INSERT INTO `market_posts` (`id`, `author_user_id`, `title`, `category`, `price_vnd`, `price_label`, `description`, `image_url`, `moderation_status`, `created_at`, `updated_at`) VALUES
-(1, 36, 'Bộ Giáo trình Lập trình Di Động & Web', 'Giáo trình', 50000, '50.000 đ', 'Trọn bộ 3 cuốn giáo trình Lập trình Di động, Thiết kế Web và Cơ sở dữ liệu. Sách còn sạch đẹp.', 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(2, 37, 'Máy tính Casio FX-580 VNX còn mới 95%', 'Đồ điện tử', 280000, '280.000 đ', 'Máy tính chính hãng có tem chống giả, phím bấm nhạy, màn hình rõ nét.', 'https://images.unsplash.com/photo-1584679109597-c656b19974c9?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(3, 39, 'Đèn học chống cận Rạng Đông + Bóng LED', 'Đồ gia dụng', 70000, '70.000 đ', 'Đèn bàn học ánh sáng vàng dịu mắt, khớp xoay linh hoạt, kèm sẵn bóng LED 5W.', 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(4, 40, 'Bàn phím cơ DareU EK87 Blue Switch', 'Đồ điện tử', 220000, '220.000 đ', 'Bàn phím cơ TKL nhỏ gọn, đèn LED Rainbow hoạt động bình thường, không liệt phím nào.', 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(5, 41, 'Kệ sách gỗ mini 3 tầng để bàn', 'Đồ gia dụng', 95000, '95.000 đ', 'Kệ gỗ MDF phủ melamine chống ẩm, kích thước 40x20x45cm, để vừa sách giáo trình.', 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(6, 43, 'Giáo trình Mạng máy tính & An toàn thông tin', 'Giáo trình', 40000, '40.000 đ', 'Sách bản in chính thức của nhà xuất bản, còn mới 90%, phù hợp cho sinh viên ngành CNTT.', 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+INSERT INTO `market_posts` (`id`, `author_user_id`, `title`, `category`, `price_vnd`, `price_label`, `item_condition`, `description`, `contact_phone`, `image_url`, `moderation_status`, `created_at`, `updated_at`) VALUES
+(1, 36, 'Bộ Giáo trình Lập trình Di Động & Web', 'Giáo trình', 50000, '50.000 đ', NULL, 'Trọn bộ 3 cuốn giáo trình Lập trình Di động, Thiết kế Web và Cơ sở dữ liệu. Sách còn sạch đẹp.', NULL, 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(2, 37, 'Máy tính Casio FX-580 VNX còn mới 95%', 'Đồ điện tử', 280000, '280.000 đ', NULL, 'Máy tính chính hãng có tem chống giả, phím bấm nhạy, màn hình rõ nét.', NULL, 'https://images.unsplash.com/photo-1584679109597-c656b19974c9?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(3, 39, 'Đèn học chống cận Rạng Đông + Bóng LED', 'Đồ gia dụng', 70000, '70.000 đ', NULL, 'Đèn bàn học ánh sáng vàng dịu mắt, khớp xoay linh hoạt, kèm sẵn bóng LED 5W.', NULL, 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500&auto=format&fit=crop&q=80', 'pending', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(4, 40, 'Bàn phím cơ DareU EK87 Blue Switch', 'Đồ điện tử', 220000, '220.000 đ', NULL, 'Bàn phím cơ TKL nhỏ gọn, đèn LED Rainbow hoạt động bình thường, không liệt phím nào.', NULL, 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=500&auto=format&fit=crop&q=80', 'approved', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(5, 41, 'Kệ sách gỗ mini 3 tầng để bàn', 'Đồ gia dụng', 95000, '95.000 đ', NULL, 'Kệ gỗ MDF phủ melamine chống ẩm, kích thước 40x20x45cm, để vừa sách giáo trình.', NULL, 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=500&auto=format&fit=crop&q=80', 'sold', '2026-12-10 11:55:43', '2026-12-22 08:43:43'),
+(6, 43, 'Giáo trình Mạng máy tính & An toàn thông tin', 'Giáo trình', 40000, '40.000 đ', NULL, 'Sách bản in chính thức của nhà xuất bản, còn mới 90%, phù hợp cho sinh viên ngành CNTT.', NULL, 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=500&auto=format&fit=crop&q=80', 'sold', '2026-12-10 11:55:43', '2026-12-22 08:43:43');
 
 -- --------------------------------------------------------
 
@@ -480,10 +531,8 @@ INSERT INTO `schedules` (`id`, `course_class_id`, `subject_id`, `department_id`,
 (3, 2, 2, 4, 2, NULL, 'regular_class', 'Nhà B', 'B302', 5, 1, 4, '07:30:00', '10:45:00', '2026-12-10', '2027-02-08', NULL, NULL, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (4, 3, 3, 4, 3, NULL, 'regular_class', 'Nhà B', 'B204', 3, 1, 3, '07:30:00', '09:30:00', '2026-12-10', '2027-02-08', NULL, NULL, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (5, 4, 4, 4, 4, 3, 'exam', 'Nhà C', 'C101', NULL, NULL, NULL, '09:00:00', '10:30:00', '2026-12-24', '2026-12-24', 'Thực hành máy', 90, 'active', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(6, NULL, 4, 4, 5, NULL, 'regular_class', 'Khu A', 'A101', 3, 11, 15, '17:30:00', '21:15:00', '2026-12-15', '2027-01-05', NULL, NULL, 'active', '2026-12-15 03:54:45', '2026-12-15 03:54:45'),
-(8, 9, 11, 7, 7, NULL, 'regular_class', 'Khu B', 'B103', 3, 11, 15, '17:30:00', '21:15:00', '2026-12-15', '2027-01-26', NULL, NULL, 'active', '2026-12-15 03:55:49', '2026-12-15 03:55:49'),
-(9, NULL, 12, 9, 6, NULL, 'regular_class', 'Khu A', 'A101', 3, 6, 10, '12:30:00', '16:30:00', '2026-12-22', '2027-01-05', NULL, NULL, 'active', '2026-12-21 23:08:09', '2026-12-21 23:08:09'),
-(10, 15, 12, 9, 6, NULL, 'regular_class', 'Khu A', 'A301', 3, 6, 15, '12:30:00', '21:15:00', '2026-12-22', '2026-12-05', NULL, NULL, 'active', '2026-12-21 23:44:13', '2026-12-21 23:44:13');
+(11, 15, 12, 9, 6, NULL, 'regular_class', 'Khu A', 'A101', 3, 6, 10, '12:30:00', '16:30:00', '2026-12-22', '2027-01-05', NULL, NULL, 'active', '2026-12-21 23:57:46', '2026-12-21 23:57:46'),
+(12, 9, 11, 7, 7, NULL, 'regular_class', 'Khu A', 'A202', 3, 10, 15, '15:45:00', '21:15:00', '2026-12-22', '2027-01-05', NULL, NULL, 'active', '2026-12-22 03:23:46', '2026-12-22 03:23:46');
 
 -- --------------------------------------------------------
 
@@ -828,7 +877,8 @@ INSERT INTO `students` (`id`, `user_id`, `department_id`, `administrative_class_
 (309, 344, 10, 29),
 (310, 345, 10, 29),
 (311, 346, 10, 29),
-(312, 347, 10, 29);
+(312, 347, 10, 29),
+(314, 349, 4, 11);
 
 -- --------------------------------------------------------
 
@@ -1237,7 +1287,8 @@ INSERT INTO `users` (`id`, `code`, `full_name`, `email`, `password_hash`, `phone
 (344, '2329007', 'Nguyễn Ngọc Nhi', 'sv.l29.07@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0939 710 359', 'STUDENT', 'active', '#0ea5e9', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (345, '2329008', 'Phạm Gia Trúc', 'sv.l29.08@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0939 717 396', 'STUDENT', 'active', '#4f46e5', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
 (346, '2329009', 'Đặng Minh Bình', 'sv.l29.09@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0939 724 433', 'STUDENT', 'active', '#10b981', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
-(347, '2329010', 'Hồ Anh Khánh', 'sv.l29.10@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0939 731 470', 'STUDENT', 'active', '#0ea5e9', '2026-12-10 11:55:43', '2026-12-10 11:55:43');
+(347, '2329010', 'Hồ Anh Khánh', 'sv.l29.10@student.edu.vn', '$2a$10$J4nPzGlrFmUJJr/csS1TF.XrRnnjTi/rC3NfZWDYooD/aOvFgZ2Vm', '0939 731 470', 'STUDENT', 'active', '#0ea5e9', '2026-12-10 11:55:43', '2026-12-10 11:55:43'),
+(349, '26123455', 'TEST DANGKY', 'testdk@student.vn', '$2a$10$mMWH.TlXe6iFlRGDcVaU6.37BZiVLWyjLEYYqsDmw2qZw8gm6hxsi', '0901234567', 'STUDENT', 'active', '#2563eb', '2026-12-22 01:25:46', '2026-12-22 01:28:50');
 
 --
 -- Chỉ mục cho các bảng đã đổ
@@ -1302,6 +1353,22 @@ ALTER TABLE `lecturers`
   ADD UNIQUE KEY `uq_lecturers_user` (`user_id`),
   ADD KEY `idx_lecturers_department` (`department_id`),
   ADD KEY `idx_lecturers_position` (`position`);
+
+--
+-- Chỉ mục cho bảng `lost_found_claims`
+--
+ALTER TABLE `lost_found_claims`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `fk_lfc_post` (`post_id`),
+  ADD KEY `fk_lfc_student` (`claimant_student_id`);
+
+--
+-- Chỉ mục cho bảng `lost_found_claim_messages`
+--
+ALTER TABLE `lost_found_claim_messages`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_lf_claim_msg_claim` (`claim_id`,`created_at`),
+  ADD KEY `fk_lf_claim_msg_sender` (`sender_user_id`);
 
 --
 -- Chỉ mục cho bảng `lost_found_posts`
@@ -1387,13 +1454,13 @@ ALTER TABLE `administrative_classes`
 -- AUTO_INCREMENT cho bảng `attendance_records`
 --
 ALTER TABLE `attendance_records`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 
 --
 -- AUTO_INCREMENT cho bảng `attendance_sessions`
 --
 ALTER TABLE `attendance_sessions`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT cho bảng `course_classes`
@@ -1414,10 +1481,22 @@ ALTER TABLE `lecturers`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=35;
 
 --
+-- AUTO_INCREMENT cho bảng `lost_found_claims`
+--
+ALTER TABLE `lost_found_claims`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+
+--
+-- AUTO_INCREMENT cho bảng `lost_found_claim_messages`
+--
+ALTER TABLE `lost_found_claim_messages`
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
 -- AUTO_INCREMENT cho bảng `lost_found_posts`
 --
 ALTER TABLE `lost_found_posts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT cho bảng `market_posts`
@@ -1435,7 +1514,7 @@ ALTER TABLE `notifications`
 -- AUTO_INCREMENT cho bảng `schedules`
 --
 ALTER TABLE `schedules`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT cho bảng `schedule_cancellations`
@@ -1447,7 +1526,7 @@ ALTER TABLE `schedule_cancellations`
 -- AUTO_INCREMENT cho bảng `students`
 --
 ALTER TABLE `students`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=313;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=316;
 
 --
 -- AUTO_INCREMENT cho bảng `subjects`
@@ -1459,7 +1538,7 @@ ALTER TABLE `subjects`
 -- AUTO_INCREMENT cho bảng `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=348;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=351;
 
 --
 -- Các ràng buộc cho các bảng đã đổ
@@ -1513,6 +1592,20 @@ ALTER TABLE `departments`
 ALTER TABLE `lecturers`
   ADD CONSTRAINT `fk_lecturers_department` FOREIGN KEY (`department_id`) REFERENCES `departments` (`id`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_lecturers_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+
+--
+-- Các ràng buộc cho bảng `lost_found_claims`
+--
+ALTER TABLE `lost_found_claims`
+  ADD CONSTRAINT `fk_lfc_post` FOREIGN KEY (`post_id`) REFERENCES `lost_found_posts` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_lfc_student` FOREIGN KEY (`claimant_student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE;
+
+--
+-- Các ràng buộc cho bảng `lost_found_claim_messages`
+--
+ALTER TABLE `lost_found_claim_messages`
+  ADD CONSTRAINT `fk_lf_claim_msg_claim` FOREIGN KEY (`claim_id`) REFERENCES `lost_found_claims` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_lf_claim_msg_sender` FOREIGN KEY (`sender_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
 -- Các ràng buộc cho bảng `lost_found_posts`

@@ -9,9 +9,11 @@ import com.unistudent.api.entity.User;
 import com.unistudent.api.entity.UserStatus;
 import com.unistudent.api.exception.AuthException;
 import com.unistudent.api.repository.AdministrativeClassRepository;
+import com.unistudent.api.repository.AttendanceRecordRepository;
 import com.unistudent.api.repository.DepartmentRepository;
 import com.unistudent.api.repository.StudentRepository;
 import com.unistudent.api.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +28,22 @@ public class StudentService {
     private final UserRepository userRepository;
     private final DepartmentRepository departmentRepository;
     private final AdministrativeClassRepository administrativeClassRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
+    private final EntityManager entityManager;
 
     public StudentService(
             StudentRepository studentRepository,
             UserRepository userRepository,
             DepartmentRepository departmentRepository,
-            AdministrativeClassRepository administrativeClassRepository) {
+            AdministrativeClassRepository administrativeClassRepository,
+            AttendanceRecordRepository attendanceRecordRepository,
+            EntityManager entityManager) {
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.departmentRepository = departmentRepository;
         this.administrativeClassRepository = administrativeClassRepository;
+        this.attendanceRecordRepository = attendanceRecordRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
@@ -68,14 +76,18 @@ public class StudentService {
                 .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "STUDENT_NOT_FOUND", "Không tìm thấy sinh viên"));
 
         User user = student.getUser();
-        String code = req.getCode().trim();
-        String email = req.getEmail().trim();
+        String code = req.getCode().trim().toUpperCase();
+        String email = req.getEmail().trim().toLowerCase();
+        String phone = req.getPhone() != null ? req.getPhone().trim() : null;
 
         if (userRepository.existsByCodeIgnoreCaseAndIdNot(code, user.getId())) {
             throw new AuthException(HttpStatus.CONFLICT, "CODE_EXISTS", "MSSV đã tồn tại");
         }
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, user.getId())) {
-            throw new AuthException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "Email đã được sử dụng");
+            throw new AuthException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "Email này đã được sử dụng");
+        }
+        if (phone != null && !phone.isEmpty() && userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
+            throw new AuthException(HttpStatus.CONFLICT, "DUPLICATE_PHONE", "Số điện thoại này đã được đăng ký");
         }
 
         Department dept = null;
@@ -101,7 +113,7 @@ public class StudentService {
         user.setCode(code);
         user.setFullName(req.getFullName().trim());
         user.setEmail(email);
-        user.setPhone(req.getPhone() != null ? req.getPhone().trim() : null);
+        user.setPhone(phone);
         user.setStatus(parseStatus(req.getStatus()));
         user.setUpdatedAt(Instant.now());
         userRepository.saveAndFlush(user);
@@ -139,7 +151,29 @@ public class StudentService {
     public void deleteStudent(Long studentId) {
         Student student = studentRepository.findWithDetailsById(studentId)
                 .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "STUDENT_NOT_FOUND", "Không tìm thấy sinh viên"));
-        userRepository.delete(student.getUser());
+
+        User user = student.getUser();
+        attendanceRecordRepository.deleteAllByStudentId(studentId);
+        entityManager.createNativeQuery("DELETE FROM course_class_students WHERE student_id = :sid")
+                .setParameter("sid", studentId)
+                .executeUpdate();
+
+        if (user != null) {
+            entityManager.createNativeQuery("DELETE FROM lost_found_posts WHERE author_user_id = :uid")
+                    .setParameter("uid", user.getId())
+                    .executeUpdate();
+            entityManager.createNativeQuery("DELETE FROM market_posts WHERE author_user_id = :uid")
+                    .setParameter("uid", user.getId())
+                    .executeUpdate();
+        }
+
+        studentRepository.delete(student);
+        studentRepository.flush();
+
+        if (user != null) {
+            userRepository.delete(user);
+            userRepository.flush();
+        }
     }
 
     private UserStatus parseStatus(String raw) {

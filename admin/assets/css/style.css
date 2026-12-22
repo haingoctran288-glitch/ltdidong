@@ -1556,6 +1556,12 @@ body {
   border-color: #fecaca;
 }
 
+#attendanceTable .att-cell-btn.is-present {
+  color: #16a34a;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
 #attendanceTable .att-cell-btn.is-locked {
   background: #f8fafc;
   color: #94a3b8;
