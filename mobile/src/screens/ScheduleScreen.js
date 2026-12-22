@@ -674,14 +674,14 @@ export default function ScheduleScreen({ route, navigation }) {
                   </Text>
                 </View>
                 <Text style={styles.dateText}>
-                  Có mặt: {item.presentCount}/{item.conductedCount} buổi
+                  Có mặt: {item.presentCount}/{item.totalScheduledSessions ?? item.conductedCount} buổi
                 </Text>
               </View>
               <Text style={styles.courseTitle}>{item.subjectName}</Text>
               <Text style={styles.subText}>Giảng viên: {item.lecturerName}</Text>
               {typeof item.totalScheduledSessions === 'number' ? (
                 <Text style={styles.semesterMetaText}>
-                  Tiến độ học kỳ: Đã diễn ra {item.conductedCount}/{item.totalScheduledSessions} buổi theo lịch
+                  Đã diễn ra: {item.completedSessions ?? item.conductedCount}/{item.totalScheduledSessions} buổi theo lịch
                 </Text>
               ) : null}
             </View>

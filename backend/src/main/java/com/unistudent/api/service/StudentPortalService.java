@@ -27,6 +27,7 @@ public class StudentPortalService {
     private final ScheduleCancellationRepository scheduleCancellationRepository;
     private final AttendanceSessionRepository attendanceSessionRepository;
     private final AttendanceRecordRepository attendanceRecordRepository;
+    private final CourseSessionHelper courseSessionHelper;
 
     public StudentPortalService(
             UserRepository userRepository,
@@ -35,7 +36,8 @@ public class StudentPortalService {
             ScheduleRepository scheduleRepository,
             ScheduleCancellationRepository scheduleCancellationRepository,
             AttendanceSessionRepository attendanceSessionRepository,
-            AttendanceRecordRepository attendanceRecordRepository
+            AttendanceRecordRepository attendanceRecordRepository,
+            CourseSessionHelper courseSessionHelper
     ) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
@@ -44,6 +46,7 @@ public class StudentPortalService {
         this.scheduleCancellationRepository = scheduleCancellationRepository;
         this.attendanceSessionRepository = attendanceSessionRepository;
         this.attendanceRecordRepository = attendanceRecordRepository;
+        this.courseSessionHelper = courseSessionHelper;
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +89,7 @@ public class StudentPortalService {
                     ? cc.getLecturer().getUser().getFullName() : "Chưa phân công");
             courseItem.put("conductedCount", classConducted);
             courseItem.put("completedSessions", classConducted);
-            courseItem.put("totalScheduledSessions", classSessions.size());
+            courseItem.put("totalScheduledSessions", courseSessionHelper.countValidScheduledSessions(cc.getId()));
             courseItem.put("presentCount", classPresent);
             courseItem.put("attendedSessions", classPresent);
             enrolledCourseSummaries.add(courseItem);

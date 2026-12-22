@@ -660,6 +660,7 @@
       if (modalTitleEl) modalTitleEl.innerText = 'Thêm Lịch Học / Lịch Thi';
       document.querySelectorAll('#formAddSchedule .is-invalid').forEach(el => el.classList.remove('is-invalid'));
       document.querySelectorAll('#formAddSchedule .field-error-msg').forEach(el => el.classList.add('d-none'));
+      document.getElementById('scheduleConflictAlertBanner')?.classList.add('d-none');
 
       currentScheduleType = null;
       typeBtns.forEach(b => b.classList.remove('active'));
@@ -898,6 +899,7 @@
       }
 
       try {
+        document.getElementById('scheduleConflictAlertBanner')?.classList.add('d-none');
         if (editingScheduleId) {
           await apiJson(`/admin/schedules/${editingScheduleId}`, { method: 'PUT', body: JSON.stringify(payload) });
         } else {
@@ -905,9 +907,17 @@
         }
         await loadSchedulesData();
         bootstrap.Modal.getInstance(modalEl)?.hide();
-        window.UniStore.showToast(editingScheduleId ? 'Đã cập nhật lịch thành công!' : 'Đã thêm lịch mới thành công!');
+        window.UniStore.showToast(editingScheduleId ? 'Đã cập nhật lịch thành công!' : 'Đã thêm lịch mới thành công!', 'success');
       } catch (err) {
-        window.UniStore.showToast(err.message, 'danger');
+        const msg = err.message || 'Không thể lưu lịch học / lịch thi.';
+        const banner = document.getElementById('scheduleConflictAlertBanner');
+        const textEl = document.getElementById('scheduleConflictAlertText');
+        if (textEl) textEl.textContent = msg;
+        if (banner) {
+          banner.classList.remove('d-none');
+          banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        window.UniStore.showToast(msg, 'danger', 9000);
       }
     });
 
